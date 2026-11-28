@@ -12,6 +12,7 @@ let activeBrowser = null;
 const uploadTarget = {
 	collectionId: '',
 	newName: '',
+	newParentId: '0',
 };
 
 export function syncUploadMultipartParams( uploaderInstance ) {
@@ -26,31 +27,47 @@ export function syncUploadMultipartParams( uploaderInstance ) {
 	if ( uploadTarget.collectionId === '__new__' && uploadTarget.newName.trim() ) {
 		delete params.wpmc_collection_id;
 		params.wpmc_new_collection_name = uploadTarget.newName.trim();
+		if ( Number( uploadTarget.newParentId ) > 0 ) {
+			params.wpmc_new_collection_parent = uploadTarget.newParentId;
+		} else {
+			delete params.wpmc_new_collection_parent;
+		}
 	} else if ( uploadTarget.collectionId && uploadTarget.collectionId !== '__new__' ) {
 		delete params.wpmc_new_collection_name;
+		delete params.wpmc_new_collection_parent;
 		params.wpmc_collection_id = uploadTarget.collectionId;
 	} else {
 		delete params.wpmc_collection_id;
 		delete params.wpmc_new_collection_name;
+		delete params.wpmc_new_collection_parent;
 	}
 }
 
 export function bindUploadTargetDom( container ) {
 	const select = container.querySelector( '.wpmc-upload-target__select' );
 	const input = container.querySelector( '.wpmc-upload-target__new-name' );
+	const parentSelect = container.querySelector( '.wpmc-upload-target__parent' );
 	if ( ! select || ! input ) {
 		return;
 	}
 
 	const updateState = () => {
+		const isNew = select.value === '__new__';
 		uploadTarget.collectionId = select.value;
 		uploadTarget.newName = input.value;
-		input.style.display = select.value === '__new__' ? 'inline-block' : 'none';
+		uploadTarget.newParentId = parentSelect ? parentSelect.value : '0';
+		input.style.display = isNew ? 'inline-block' : 'none';
+		if ( parentSelect ) {
+			parentSelect.style.display = isNew ? 'inline-block' : 'none';
+		}
 		syncUploadMultipartParams( window.uploader );
 	};
 
 	select.addEventListener( 'change', updateState );
 	input.addEventListener( 'input', updateState );
+	if ( parentSelect ) {
+		parentSelect.addEventListener( 'change', updateState );
+	}
 	updateState();
 }
 
@@ -133,6 +150,7 @@ export function initWpMediaBridge() {
 				let box = host.querySelector( '.wpmc-upload-target' );
 				const prevVal = box?.querySelector( '.wpmc-upload-target__select' )?.value;
 				const prevNew = box?.querySelector( '.wpmc-upload-target__new-name' )?.value || '';
+				const prevParent = box?.querySelector( '.wpmc-upload-target__parent' )?.value || '0';
 
 				if ( ! box ) {
 					box = document.createElement( 'div' );
@@ -185,9 +203,28 @@ export function initWpMediaBridge() {
 				input.value = prevNew;
 				input.style.display = selectedVal === '__new__' ? 'inline-block' : 'none';
 
+				const parentSelect = document.createElement( 'select' );
+				parentSelect.className = 'wpmc-upload-target__parent';
+				parentSelect.setAttribute( 'aria-label', 'Parent collection' );
+				parentSelect.style.display = selectedVal === '__new__' ? 'inline-block' : 'none';
+
+				const noParentOpt = document.createElement( 'option' );
+				noParentOpt.value = '0';
+				noParentOpt.textContent = 'No parent (Top level)';
+				parentSelect.appendChild( noParentOpt );
+
+				staticCollections.forEach( ( col ) => {
+					const pOpt = document.createElement( 'option' );
+					pOpt.value = String( col.id );
+					pOpt.textContent = col.name;
+					parentSelect.appendChild( pOpt );
+				} );
+				parentSelect.value = prevParent;
+
 				box.appendChild( label );
 				box.appendChild( select );
 				box.appendChild( input );
+				box.appendChild( parentSelect );
 
 				bindUploadTargetDom( box );
 			},

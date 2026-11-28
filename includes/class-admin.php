@@ -178,11 +178,7 @@ class Admin {
 			)
 		);
 
-		echo '<div class="wpmc-upload-target wpmc-upload-target--media-new">';
-		echo '<label for="wpmc-upload-collection-select">' . esc_html__( 'Add uploads to collection:', 'wp-media-collections' ) . '</label> ';
-		echo '<select id="wpmc-upload-collection-select" class="wpmc-upload-target__select">';
-		echo '<option value="">' . esc_html__( 'None (Uncategorized)', 'wp-media-collections' ) . '</option>';
-
+		$static_options = '';
 		if ( is_array( $terms ) ) {
 			foreach ( $terms as $term ) {
 				if ( ! Permissions::can_curate_collection( (int) $term->term_id ) ) {
@@ -191,7 +187,7 @@ class Admin {
 				if ( 'smart' === get_term_meta( (int) $term->term_id, Taxonomy::META_COLLECTION_TYPE, true ) ) {
 					continue;
 				}
-				printf(
+				$static_options .= sprintf(
 					'<option value="%d">%s</option>',
 					(int) $term->term_id,
 					esc_html( $term->name )
@@ -199,11 +195,21 @@ class Admin {
 			}
 		}
 
+		echo '<div class="wpmc-upload-target wpmc-upload-target--media-new">';
+		echo '<label for="wpmc-upload-collection-select">' . esc_html__( 'Add uploads to collection:', 'wp-media-collections' ) . '</label> ';
+		echo '<select id="wpmc-upload-collection-select" class="wpmc-upload-target__select">';
+		echo '<option value="">' . esc_html__( 'None (Uncategorized)', 'wp-media-collections' ) . '</option>';
+		echo $static_options; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+
 		if ( Permissions::can_create_collection() ) {
 			echo '<option value="__new__">+ ' . esc_html__( 'Create new collection…', 'wp-media-collections' ) . '</option>';
 		}
 		echo '</select>';
 		echo '<input type="text" class="wpmc-upload-target__new-name" placeholder="' . esc_attr__( 'New collection name…', 'wp-media-collections' ) . '" maxlength="120" style="display:none;" />';
+		echo '<select class="wpmc-upload-target__parent" aria-label="' . esc_attr__( 'Parent collection', 'wp-media-collections' ) . '" style="display:none;">';
+		echo '<option value="0">' . esc_html__( 'No parent (Top level)', 'wp-media-collections' ) . '</option>';
+		echo $static_options; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+		echo '</select>';
 		echo '</div>';
 	}
 }

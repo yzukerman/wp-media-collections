@@ -163,6 +163,14 @@ WPMC\Taxonomy::on_add_attachment( 602 );
 $uploaded_term = get_term_by( 'name', 'Uploaded Set', WPMC\Taxonomy::TAXONOMY );
 wpmc_assert_true( $uploaded_term instanceof WP_Term, 'on_add_attachment creates new collection by name' );
 wpmc_assert_equals( array( 601, 602 ), WPMC\Schema::get_collection_item_ids( $uploaded_term->term_id ), 'on_add_attachment reuses newly created collection for batch uploads' );
+
+$_REQUEST = array(
+	'wpmc_new_collection_name'   => 'Uploaded Child',
+	'wpmc_new_collection_parent' => '102',
+);
+WPMC\Taxonomy::on_add_attachment( 601 );
+$uploaded_child = get_term_by( 'name', 'Uploaded Child', WPMC\Taxonomy::TAXONOMY );
+wpmc_assert_true( $uploaded_child instanceof WP_Term && 102 === $uploaded_child->parent, 'on_add_attachment assigns parent_id to newly created collection' );
 $_REQUEST = array();
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
