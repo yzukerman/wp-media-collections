@@ -1,2 +1,57 @@
 # wp-media-collections
-Enhancement to WordPress' media library to group assets into collections
+
+Enhancement to WordPress's native Media Library to organize, curate, and filter images into virtual, non-destructive **Image Collections** (WordPress 6.x+, PHP 8.1+).
+
+## Features
+
+### Phase 1 — Core Collections Workflow (Implemented)
+* **Non-Destructive Virtual Collections:** Group images without moving files in `/wp-content/uploads/` or modifying attachment URLs. Deleting a collection removes only the collection and its membership links—never the underlying media files or `wp_posts` records.
+* **Normal Upload Workflow Preserved:** Upload images via WordPress's standard Media Library uploader (`upload.php` / `media-new.php`).
+* **Collection Management & Hierarchy:**
+  * Collapsible **Collections** sidebar in the Media Library (`All Media`, `Uncategorized`, nested tree up to 3 levels, live search, `+ New Collection`, and non-destructive delete confirmation).
+  * `wpmc_collection` hierarchical taxonomy + custom `{prefix}wpmc_collection_items` order/audit table (`dbDelta()`).
+  * Supports `public` (team/editors) and `private` (creator & admins) visibility.
+  * Future-ready metadata fields (`collection_type`: `static` | `smart`, `smart_rules` JSON) for Phase 2 automatic collections.
+* **Add & Remove Photos:**
+  * Floating **Bulk Action Bar** in Media Library Grid View for assigning/removing multiple selected images to/from collections.
+  * **Collections** checklist inside `wp.media` Attachment Details for single-image assignment.
+* **Media Library & Gallery Modal Filtering:**
+  * Filter by collection (or `Uncategorized`) across Media Library Grid View, List View (`upload.php?mode=list`), and the `wp.media` Modal—including when selecting images for a standard WordPress **Gallery** (`core/gallery`) block.
+* **REST API (`wp-json/wpmc/v1`):**
+  * `GET /collections`, `POST /collections`, `PATCH /collections/{id}`, `DELETE /collections/{id}`
+  * `POST /collections/{id}/items`, `DELETE /collections/{id}/items`, `PUT /collections/{id}/order`
+  * Extends `/wp/v2/media`, `ajax_query_attachments_args`, and `pre_get_posts` with `wpmc_collection`, `wpmc_operator` (`IN`/`AND`), and `orderby=wpmc_collection_order`.
+
+### Phase 2 — Roadmap
+* **Automatic (Smart) Collections:** Rule-based collections filtering by **upload date** (`post_date`) and **date taken** (EXIF `DateTimeOriginal` / `created_timestamp`).
+* **Batch Operations & Synced Block:** Bulk metadata editor, ZIP archive download, and a dynamic `wpmc/collection-gallery` Gutenberg block.
+
+## Architecture
+
+```
+wp-media-collections/
+├── wp-media-collections.php        # Plugin bootstrap & activation/deactivation hooks
+├── includes/
+│   ├── class-schema.php            # dbDelta() custom table & migrations
+│   ├── class-taxonomy.php          # wpmc_collection taxonomy, term meta & sync hooks
+│   ├── class-permissions.php       # Capability checks & public/private visibility
+│   ├── class-query-filters.php     # WP_Query, ajax_query_attachments_args & REST media filters
+│   ├── class-rest-controller.php   # /wpmc/v1 REST endpoints
+│   └── class-admin.php             # Asset enqueuing & List View dropdown filter
+├── src/                            # React/TypeScript (@wordpress/scripts) UI & wp.media bridge
+│   ├── api/collections.js          # REST client & shared state store
+│   ├── sidebar/                    # CollectionsSidebar & BulkActionBar components
+│   ├── media-bridge/               # wp.media AttachmentsBrowser & Attachment.Details hooks
+│   ├── index.js & style.scss       # Entry point & styles
+├── build/                          # Compiled JS/CSS assets (@wordpress/scripts)
+├── tests/phpunit/                  # PHP unit tests & WP stubs
+└── README.md
+```
+
+## Development & Testing
+
+* **Local Prototyping:** Symlinked into Local's `vibe-photo` site at `app/public/wp-content/plugins/wp-media-collections`.
+* **Build Assets:** `npm install && npm run build`
+* **Run Unit Tests:**
+  * **PHP:** `php tests/phpunit/run-tests.php` (24 assertions covering permissions, query filters, multi-collection ordering, and non-destructive deletion)
+  * **JS:** `npm run test:unit` (Jest unit tests via `@wordpress/scripts`)
