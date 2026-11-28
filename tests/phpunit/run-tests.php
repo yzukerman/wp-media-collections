@@ -1,0 +1,109 @@
+<?php
+/**
+ * Unit test runner for WPMC Phase 1 core logic.
+ *
+ * @package WPMC\Tests
+ */
+
+require_once __DIR__ . '/bootstrap.php';
+
+$passed = 0;
+$failed = 0;
+
+function wpmc_assert_true( bool $condition, string $label ): void {
+	global $passed, $failed;
+	if ( $condition ) {
+		++$passed;
+		echo "[PASS] {$label}\n";
+	} else {
+		++$failed;
+		echo "[FAIL] {$label}\n";
+	}
+}
+
+function wpmc_assert_equals( $expected, $actual, string $label ): void {
+	global $passed, $failed;
+	if ( $expected === $actual ) {
+		++$passed;
+		echo "[PASS] {$label}\n";
+	} else {
+		++$failed;
+		echo "[FAIL] {$label} — expected " . var_export( $expected, true ) . ', got ' . var_export( $actual, true ) . "\n";
+	}
+}
+
+// 1. Permissions & Private Collection Isolation.
+WPMC_Test_Store::reset();
+wp_insert_term( 'Public Collection', WPMC\Taxonomy::TAXONOMY ); // term_id 101
+update_term_meta( 101, WPMC\Taxonomy::META_VISIBILITY, 'public' );
+update_term_meta( 101, WPMC\Taxonomy::META_OWNER_ID, 1 );
+
+wp_insert_term( 'Private Admin Collection', WPMC\Taxonomy::TAXONOMY ); // term_id 102
+update_term_meta( 102, WPMC\Taxonomy::META_VISIBILITY, 'private' );
+update_term_meta( 102, WPMC\Taxonomy::META_OWNER_ID, 1 );
+
+WPMC_Test_Store::$current_user_id = 2; // Author: upload_files=true, edit_others_posts=false.
+wpmc_assert_true( WPMC\Permissions::can_read_collections(), 'Author can read collections' );
+wpmc_assert_true( WPMC\Permissions::can_view_collection( 101 ), 'Author can view public collection' );
+wpmc_assert_true( ! WPMC\Permissions::can_view_collection( 102 ), 'Author cannot view another user private collection' );
+wpmc_assert_true( ! WPMC\Permissions::can_modify_collection( 101 ), 'Author cannot modify another user collection' );
+wpmc_assert_equals( array( 101 ), WPMC\Permissions::filter_viewable_ids( array( 101, 102 ) ), 'filter_viewable_ids strips private collection' );
+
+WPMC_Test_Store::$current_user_id = 3; // Subscriber: upload_files=false.
+wpmc_assert_true( ! WPMC\Permissions::can_read_collections(), 'User without upload_files cannot read collections' );
+
+// 2. Query Filters (Unassigned, IN, AND, Private Leak Prevention, Custom Order).
+WPMC_Test_Store::$current_user_id = 2;
+$unassigned_q = WPMC\Query_Filters::apply_collection_query_args( array(), 'unassigned' );
+wpmc_assert_equals( 'NOT EXISTS', $unassigned_q['tax_query'][0]['operator'], 'unassigned sets NOT EXISTS tax_query' );
+
+$private_leak_q = WPMC\Query_Filters::apply_collection_query_args( array(), '102' );
+wpmc_assert_equals( array( 0 ), $private_leak_q['post__in'], 'inaccessible private collection forces post__in => [0]' );
+
+WPMC_Test_Store::$current_user_id = 1;
+$and_q = WPMC\Query_Filters::apply_collection_query_args( array(), '101,102', 'AND' );
+wpmc_assert_equals( 'AND', $and_q['tax_query'][0]['relation'], 'AND operator sets relation => AND for multiple collections' );
+
+$ordered_q = WPMC\Query_Filters::apply_collection_query_args( array(), '101', 'IN', 'wpmc_collection_order' );
+wpmc_assert_equals( 101, $ordered_q['wpmc_order_collection_id'], 'custom order sets wpmc_order_collection_id' );
+
+$wp_query = new WP_Query();
+$wp_query->set( 'wpmc_order_collection_id', 101 );
+$wp_query->set( 'orderby', 'wpmc_collection_order' );
+$clauses = WPMC\Query_Filters::filter_posts_clauses( array( 'join' => '', 'orderby' => '' ), $wp_query );
+wpmc_assert_true( str_contains( $clauses['join'], 'wp_wpmc_collection_items AS wpmc_ci' ), 'filter_posts_clauses adds LEFT JOIN on collection_items' );
+wpmc_assert_true( str_contains( $clauses['orderby'], 'wpmc_ci.sort_order' ), 'filter_posts_clauses orders by sort_order' );
+
+// 3. Multi-Collection Integrity, Custom Ordering & Non-Destructive Delete.
+WPMC_Test_Store::$posts[501] = array( 'post_type' => 'attachment' );
+WPMC_Test_Store::$posts[502] = array( 'post_type' => 'attachment' );
+
+WPMC\Taxonomy::add_items_to_collection( 101, array( 501, 502 ) );
+WPMC\Taxonomy::add_items_to_collection( 102, array( 502, 501 ) );
+
+wpmc_assert_equals( array( 501, 502 ), WPMC\Schema::get_collection_item_ids( 101 ), 'Collection 101 preserves [501, 502] order' );
+wpmc_assert_equals( array( 502, 501 ), WPMC\Schema::get_collection_item_ids( 102 ), 'Collection 102 preserves independent [502, 501] order' );
+
+WPMC\Schema::set_collection_order( 101, array( 502, 501 ) );
+wpmc_assert_equals( array( 502, 501 ), WPMC\Schema::get_collection_item_ids( 101 ), 'set_collection_order updates Collection 101 order' );
+
+WPMC\Taxonomy::remove_items_from_collection( 101, array( 502 ) );
+wpmc_assert_equals( array( 501 ), WPMC\Schema::get_collection_item_ids( 101 ), 'remove_items_from_collection removes 502 from 101' );
+wpmc_assert_true( isset( WPMC_Test_Store::$posts[502] ), 'removing from collection does not delete attachment post' );
+
+$deleted = WPMC\Taxonomy::delete_collection_non_destructive( 101 );
+wpmc_assert_true( true === $deleted, 'delete_collection_non_destructive returns true' );
+wpmc_assert_true( ! isset( WPMC_Test_Store::$terms[101] ), 'collection term 101 is deleted' );
+wpmc_assert_equals( array(), WPMC\Schema::get_collection_item_ids( 101 ), 'collection 101 item rows are deleted' );
+wpmc_assert_true( isset( WPMC_Test_Store::$posts[501] ) && isset( WPMC_Test_Store::$posts[502] ), 'non-destructive delete leaves all attachment posts intact' );
+wpmc_assert_equals( array( 502, 501 ), WPMC\Schema::get_collection_item_ids( 102 ), 'deleting collection 101 leaves collection 102 intact' );
+
+// 4. Nesting Depth Check (max 3 levels).
+$l1 = wp_insert_term( 'Level 1', WPMC\Taxonomy::TAXONOMY );
+$l2 = wp_insert_term( 'Level 2', WPMC\Taxonomy::TAXONOMY, array( 'parent' => $l1['term_id'] ) );
+$l3 = wp_insert_term( 'Level 3', WPMC\Taxonomy::TAXONOMY, array( 'parent' => $l2['term_id'] ) );
+wpmc_assert_equals( 3, WPMC\Taxonomy::get_depth_for_parent( $l2['term_id'] ), 'Level 3 child has depth 3' );
+wpmc_assert_equals( 4, WPMC\Taxonomy::get_depth_for_parent( $l3['term_id'] ), 'Level 4 child reports depth 4 (exceeds max 3)' );
+
+echo "\nSummary: {$passed} passed, {$failed} failed.\n";
+exit( $failed > 0 ? 1 : 0 );
