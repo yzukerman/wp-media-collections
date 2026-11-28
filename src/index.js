@@ -2,6 +2,7 @@ import { createRoot, createPortal, useEffect, useState } from '@wordpress/elemen
 import CollectionsSidebar from './sidebar/CollectionsSidebar';
 import BulkActionBar from './sidebar/BulkActionBar';
 import UploadProgressToast from './sidebar/UploadProgressToast';
+import CollectionHeader from './sidebar/CollectionHeader';
 import {
 	subscribe,
 	loadCollections,
@@ -63,6 +64,11 @@ function MediaLibraryApp() {
 		applyCollectionFilterToBrowser( collectionId );
 	};
 
+	const activeCollectionObj = appState.collections.find(
+		( c ) => String( c.id ) === String( appState.activeCollection )
+	) || null;
+	const headerHost = document.getElementById( 'wpmc-collection-header-root' );
+
 	return (
 		<>
 			<CollectionsSidebar
@@ -74,6 +80,10 @@ function MediaLibraryApp() {
 				collapsed={ collapsed }
 				onToggleCollapse={ () => setCollapsed( ( prev ) => ! prev ) }
 			/>
+			{ headerHost && createPortal(
+				<CollectionHeader collection={ activeCollectionObj } />,
+				headerHost
+			) }
 			{ createPortal(
 				<>
 					<BulkActionBar
@@ -120,6 +130,15 @@ document.addEventListener( 'DOMContentLoaded', () => {
 	const mountNode = document.createElement( 'div' );
 	mountNode.id = 'wpmc-sidebar-root';
 	wrap.insertBefore( mountNode, wrap.firstChild );
+
+	const headerMount = document.createElement( 'div' );
+	headerMount.id = 'wpmc-collection-header-root';
+	const filterTarget = wrap.querySelector( '.media-frame, #posts-filter, .wp-filter' );
+	if ( filterTarget ) {
+		filterTarget.parentNode.insertBefore( headerMount, filterTarget );
+	} else {
+		wrap.appendChild( headerMount );
+	}
 
 	const root = createRoot( mountNode );
 	root.render( <MediaLibraryApp /> );

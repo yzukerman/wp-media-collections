@@ -76,6 +76,21 @@ test.describe( 'WP Media Collections — Phase 1 Workflow', () => {
 		await collectionBtn.click();
 		await expect( page.locator( '.attachments-browser .attachment' ) ).toHaveCount( 1 );
 
+		// Rename the collection in-place via the header pencil button, then rename back.
+		const renamedName = `${ testCollectionName } Renamed`;
+		await expect( page.locator( '.wpmc-collection-header__title' ) ).toContainText( testCollectionName );
+		await page.click( '.wpmc-collection-header__edit-btn' );
+		await page.locator( '.wpmc-collection-header__input' ).fill( renamedName );
+		await page.locator( '.wpmc-collection-header__form' ).getByRole( 'button', { name: 'Save' } ).click();
+		await expect( page.locator( '.wpmc-collection-header__title' ) ).toContainText( renamedName );
+		await expect( page.locator( '.wpmc-sidebar__item', { hasText: renamedName } ) ).toBeVisible();
+
+		// Rename back to original name for subsequent steps.
+		await page.click( '.wpmc-collection-header__edit-btn' );
+		await page.locator( '.wpmc-collection-header__input' ).fill( testCollectionName );
+		await page.locator( '.wpmc-collection-header__form' ).getByRole( 'button', { name: 'Save' } ).click();
+		await expect( page.locator( '.wpmc-collection-header__title' ) ).toContainText( testCollectionName );
+
 		// 5. Open Gallery block in Block Editor and verify collection filter works in the modal.
 		await page.goto( '/wp-admin/post-new.php' );
 		// Dismiss Welcome Guide modal if present.

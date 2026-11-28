@@ -71,6 +71,16 @@ export const createCollection = async ( payload ) => {
 	return created;
 };
 
+export const updateCollection = async ( id, payload ) => {
+	const updated = await apiFetch( {
+		path: `/wpmc/v1/collections/${ id }`,
+		method: 'PATCH',
+		data: payload,
+	} );
+	await loadCollections();
+	return updated;
+};
+
 export const deleteCollection = async ( id, reassignChildren = true ) => {
 	await apiFetch( {
 		path: `/wpmc/v1/collections/${ id }?reassign_children=${ reassignChildren ? '1' : '0' }`,
