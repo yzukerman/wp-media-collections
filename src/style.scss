@@ -276,6 +276,62 @@
 	font-weight: 500;
 }
 
+.wpmc-upload-toast {
+	position: fixed;
+	bottom: 24px;
+	right: 24px;
+	z-index: 160110;
+	min-width: 280px;
+	max-width: 380px;
+	padding: 12px 14px;
+	border-radius: 6px;
+	background: #1d2327;
+	color: #fff;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+	font-size: 13px;
+}
+
+.wpmc-upload-toast.is-done {
+	background: #00662a;
+}
+
+.wpmc-upload-toast__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	font-weight: 500;
+}
+
+.wpmc-upload-toast__pct {
+	font-variant-numeric: tabular-nums;
+	opacity: 0.9;
+}
+
+.wpmc-upload-toast__track {
+	margin-top: 8px;
+	height: 6px;
+	border-radius: 3px;
+	background: rgba(255, 255, 255, 0.2);
+	overflow: hidden;
+}
+
+.wpmc-upload-toast__fill {
+	height: 100%;
+	background: #72aee6;
+	transition: width 150ms ease;
+}
+
+.wpmc-upload-toast__close {
+	border: 0;
+	background: transparent;
+	color: #fff;
+	cursor: pointer;
+	font-size: 16px;
+	line-height: 1;
+	padding: 0 4px;
+}
+
 .wpmc-upload-target label {
 	font-weight: 600;
 	font-size: 13px;

@@ -18,6 +18,40 @@ const uploadTarget = {
 	batchCount: 0,
 };
 
+const progressListeners = new Set();
+const uploadProgress = {
+	active: false,
+	total: 0,
+	completed: 0,
+	percent: 0,
+	targetName: '',
+	doneMessage: '',
+};
+let doneTimer = null;
+
+function notifyProgress() {
+	const snapshot = { ...uploadProgress };
+	progressListeners.forEach( ( fn ) => fn( snapshot ) );
+}
+
+export function subscribeUploadProgress( fn ) {
+	progressListeners.add( fn );
+	fn( { ...uploadProgress } );
+	return () => progressListeners.delete( fn );
+}
+
+export function dismissUploadProgress() {
+	uploadProgress.doneMessage = '';
+	notifyProgress();
+}
+
+function getEffectiveTargetName() {
+	if ( uploadTarget.collectionId === '__new__' ) {
+		return uploadTarget.newName.trim();
+	}
+	return uploadTarget.lastTargetName || '';
+}
+
 function updateUploadStatusHint( container ) {
 	const hint = container?.querySelector( '.wpmc-upload-target__hint' );
 	if ( ! hint ) {
@@ -118,22 +152,59 @@ export function attachUploaderHooks( pluploadInstance ) {
 	}
 	pluploadInstance._wpmcBound = true;
 
+	pluploadInstance.bind( 'FilesAdded', ( up, files ) => {
+		if ( doneTimer ) {
+			clearTimeout( doneTimer );
+			doneTimer = null;
+		}
+		uploadProgress.active = true;
+		uploadProgress.total += files?.length || 1;
+		uploadProgress.percent = up?.total?.percent || 0;
+		uploadProgress.targetName = getEffectiveTargetName();
+		uploadProgress.doneMessage = '';
+		notifyProgress();
+	} );
+	pluploadInstance.bind( 'UploadProgress', ( up ) => {
+		uploadProgress.active = true;
+		uploadProgress.percent = up?.total?.percent ?? uploadProgress.percent;
+		notifyProgress();
+	} );
 	pluploadInstance.bind( 'BeforeUpload', ( up ) => {
 		syncUploadMultipartParams( up );
 	} );
 	pluploadInstance.bind( 'FileUploaded', () => {
 		uploadTarget.batchCount += 1;
+		uploadProgress.completed += 1;
+		notifyProgress();
 	} );
 	pluploadInstance.bind( 'UploadComplete', async () => {
 		const count = uploadTarget.batchCount;
 		uploadTarget.batchCount = 0;
 
-		const targetName =
-			uploadTarget.collectionId === '__new__'
-				? uploadTarget.newName.trim()
-				: uploadTarget.lastTargetName;
+		const targetName = getEffectiveTargetName();
 
 		await loadCollections();
+		refreshActiveBrowser();
+
+		uploadProgress.active = false;
+		uploadProgress.total = 0;
+		uploadProgress.completed = 0;
+		uploadProgress.percent = 0;
+
+		if ( count > 0 ) {
+			const msg = targetName
+				? `✓ Uploaded ${ count } ${ count === 1 ? 'photo' : 'photos' } to "${ targetName }".`
+				: `✓ Uploaded ${ count } ${ count === 1 ? 'photo' : 'photos' }.`;
+			uploadProgress.doneMessage = msg;
+			if ( doneTimer ) {
+				clearTimeout( doneTimer );
+			}
+			doneTimer = setTimeout( () => {
+				uploadProgress.doneMessage = '';
+				notifyProgress();
+			}, 5000 );
+		}
+		notifyProgress();
 
 		if ( count > 0 && targetName ) {
 			uploadTarget.lastNotice = `✓ Uploaded ${ count } ${ count === 1 ? 'photo' : 'photos' } to "${ targetName }".`;

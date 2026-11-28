@@ -1,6 +1,7 @@
 import { createRoot, createPortal, useEffect, useState } from '@wordpress/element';
 import CollectionsSidebar from './sidebar/CollectionsSidebar';
 import BulkActionBar from './sidebar/BulkActionBar';
+import UploadProgressToast from './sidebar/UploadProgressToast';
 import {
 	subscribe,
 	loadCollections,
@@ -12,6 +13,8 @@ import {
 	applyCollectionFilterToBrowser,
 	refreshActiveBrowser,
 	bindUploadTargetDom,
+	subscribeUploadProgress,
+	dismissUploadProgress,
 } from './media-bridge/wp-media-bridge';
 import './style.scss';
 
@@ -23,11 +26,23 @@ function MediaLibraryApp() {
 		selectedIds: [],
 	} );
 	const [ collapsed, setCollapsed ] = useState( false );
+	const [ uploadProgress, setUploadProgress ] = useState( {
+		active: false,
+		total: 0,
+		completed: 0,
+		percent: 0,
+		targetName: '',
+		doneMessage: '',
+	} );
 
 	useEffect( () => {
 		const unsubscribe = subscribe( setAppState );
+		const unsubProgress = subscribeUploadProgress( setUploadProgress );
 		loadCollections();
-		return unsubscribe;
+		return () => {
+			unsubscribe();
+			unsubProgress();
+		};
 	}, [] );
 
 	const handleSelectCollection = ( collectionId ) => {
@@ -60,16 +75,22 @@ function MediaLibraryApp() {
 				onToggleCollapse={ () => setCollapsed( ( prev ) => ! prev ) }
 			/>
 			{ createPortal(
-				<BulkActionBar
-					selectedIds={ appState.selectedIds }
-					collections={ appState.collections }
-					activeCollection={ appState.activeCollection }
-					onAfterChange={ () => {
-						setSelectedIds( [] );
-						refreshActiveBrowser();
-					} }
-					onClearSelection={ () => setSelectedIds( [] ) }
-				/>,
+				<>
+					<BulkActionBar
+						selectedIds={ appState.selectedIds }
+						collections={ appState.collections }
+						activeCollection={ appState.activeCollection }
+						onAfterChange={ () => {
+							setSelectedIds( [] );
+							refreshActiveBrowser();
+						} }
+						onClearSelection={ () => setSelectedIds( [] ) }
+					/>
+					<UploadProgressToast
+						progress={ uploadProgress }
+						onDismiss={ dismissUploadProgress }
+					/>
+				</>,
 				document.body
 			) }
 		</>
