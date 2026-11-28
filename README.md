@@ -52,6 +52,7 @@ wp-media-collections/
 
 * **Local Prototyping:** Symlinked into Local's `vibe-photo` site at `app/public/wp-content/plugins/wp-media-collections`.
 * **Build Assets:** `npm install && npm run build`
-* **Run Unit Tests:**
-  * **PHP:** `php tests/phpunit/run-tests.php` (24 assertions covering permissions, query filters, multi-collection ordering, and non-destructive deletion)
-  * **JS:** `npm run test:unit` (Jest unit tests via `@wordpress/scripts`)
+* **Run Unit & Functional Tests:**
+  * **PHP Unit:** `php tests/phpunit/run-tests.php` (24 assertions covering permissions, query filters, multi-collection ordering, and non-destructive deletion)
+  * **JS Unit:** `npm run test:unit` (Jest unit tests via `@wordpress/scripts`)
+  * **E2E (Playwright):** `WP_ADMIN_USER=<user> WP_ADMIN_PASS=<pass> npm run test:e2e` (runs against `http://vibe-photo.local` covering upload, collection CRUD, add/remove, non-destructive delete, and WP Gallery modal filtering)

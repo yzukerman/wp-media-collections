@@ -1,0 +1,136 @@
+const { test, expect } = require( '@playwright/test' );
+const path = require( 'path' );
+const fs = require( 'fs' );
+const os = require( 'os' );
+
+const WP_USER = process.env.WP_ADMIN_USER || '';
+const WP_PASS = process.env.WP_ADMIN_PASS || '';
+
+function createTempPng( filename = 'wpmc-e2e-test.png' ) {
+	// Valid 1x1 transparent PNG.
+	const pngBase64 =
+		'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+	const filePath = path.join( os.tmpdir(), filename );
+	fs.writeFileSync( filePath, Buffer.from( pngBase64, 'base64' ) );
+	return filePath;
+}
+
+async function loginToWpAdmin( page ) {
+	test.skip( ! WP_USER || ! WP_PASS, 'Set WP_ADMIN_USER and WP_ADMIN_PASS to run E2E tests.' );
+	await page.goto( '/wp-login.php' );
+	await page.fill( '#user_login', WP_USER );
+	await page.fill( '#user_pass', WP_PASS );
+	await page.click( '#wp-submit' );
+	await page.waitForURL( /\/wp-admin\// );
+}
+
+test.describe( 'WP Media Collections — Phase 1 Workflow', () => {
+	const testCollectionName = `E2E Collection ${ Date.now() }`;
+	let uploadedFilename = '';
+
+	test.beforeEach( async ( { page } ) => {
+		await loginToWpAdmin( page );
+	} );
+
+	test( 'uploads image, creates collection, adds/removes item, deletes non-destructively, and filters in Gallery modal', async ( { page } ) => {
+		const tempFile = createTempPng( `wpmc-e2e-${ Date.now() }.png` );
+		uploadedFilename = path.basename( tempFile, '.png' );
+
+		// 1. Open Media Library Grid View and verify Collections sidebar loads.
+		await page.goto( '/wp-admin/upload.php?mode=grid' );
+		await expect( page.locator( '.wpmc-sidebar' ) ).toBeVisible();
+
+		// 2. Upload a photo using WordPress's standard uploader.
+		await page.click( '.page-title-action' ); // "Add New Media File"
+		const fileInput = page.locator( 'input[type="file"]' ).first();
+		await fileInput.setInputFiles( tempFile );
+
+		const firstThumb = page.locator( '.attachments-browser .attachment' ).first();
+		await expect( firstThumb ).toBeVisible( { timeout: 15_000 } );
+
+		// 3. Create a new collection in the sidebar.
+		await page.click( '.wpmc-sidebar__create-btn' );
+		const modal = page.locator( '.components-modal__frame' );
+		await expect( modal ).toBeVisible();
+		await modal.locator( 'input[type="text"]' ).fill( testCollectionName );
+		await modal.getByRole( 'button', { name: 'Create' } ).click();
+
+		const collectionBtn = page.locator( '.wpmc-sidebar__item', { hasText: testCollectionName } );
+		await expect( collectionBtn ).toBeVisible();
+
+		// Switch back to All Media so we can select the uploaded image.
+		await page.locator( '.wpmc-sidebar__item', { hasText: 'All Media' } ).click();
+		await expect( firstThumb ).toBeVisible();
+
+		// 4. Bulk select the newly uploaded image and add it to the collection.
+		await page.getByRole( 'button', { name: 'Bulk select' } ).click();
+		await firstThumb.click();
+
+		const bulkBar = page.locator( '.wpmc-bulk-bar' );
+		await expect( bulkBar ).toBeVisible();
+		await bulkBar.locator( 'select' ).selectOption( { label: testCollectionName } );
+		await bulkBar.getByRole( 'button', { name: 'Add to Collection' } ).click();
+
+		// Verify collection count updates to 1 and filtering shows the image.
+		await expect( collectionBtn.locator( '.wpmc-sidebar__count' ) ).toHaveText( '1' );
+		await collectionBtn.click();
+		await expect( page.locator( '.attachments-browser .attachment' ) ).toHaveCount( 1 );
+
+		// 5. Open Gallery block in Block Editor and verify collection filter works in the modal.
+		await page.goto( '/wp-admin/post-new.php' );
+		// Dismiss Welcome Guide modal if present.
+		const closeGuide = page.getByRole( 'button', { name: 'Close' } );
+		if ( await closeGuide.isVisible().catch( () => false ) ) {
+			await closeGuide.click();
+		}
+
+		// Insert core/gallery via block inserter.
+		await page.locator( '.editor-document-tools__inserter-toggle, .edit-post-header-toolbar__inserter-toggle' ).first().click();
+		const searchInput = page.locator( '.block-editor-inserter__search input[type="search"]' );
+		await searchInput.fill( 'Gallery' );
+		await page.locator( '.block-editor-block-types-list__item', { hasText: /^Gallery$/ } ).first().click();
+
+		const canvasFrame = page.frameLocator( 'iframe[name="editor-canvas"]' );
+		const iframeMediaBtn = canvasFrame.getByRole( 'button', { name: 'Media Library' } );
+		if ( await iframeMediaBtn.isVisible( { timeout: 5_000 } ).catch( () => false ) ) {
+			await iframeMediaBtn.click();
+		} else {
+			await page.getByRole( 'button', { name: 'Media Library' } ).click();
+		}
+		const mediaModal = page.locator( '.media-modal' );
+		await expect( mediaModal ).toBeVisible();
+
+		const modalCollectionFilter = mediaModal.locator( '.wpmc-modal-collection-filter' );
+		await expect( modalCollectionFilter ).toBeVisible();
+		await modalCollectionFilter.selectOption( { label: `${ testCollectionName } (1)` } );
+		await expect( mediaModal.locator( '.attachments-browser .attachment' ) ).toHaveCount( 1 );
+
+		// Close modal without publishing.
+		await mediaModal.locator( '.media-modal-close' ).click();
+
+		// 6. Return to Media Library, remove item from collection, then delete collection non-destructively.
+		await page.goto( '/wp-admin/upload.php?mode=grid' );
+		await collectionBtn.click();
+		await expect( page.locator( '.attachments-browser .attachment' ) ).toHaveCount( 1 );
+
+		// Re-add/verify removal via Bulk Select.
+		await page.getByRole( 'button', { name: 'Bulk select' } ).click();
+		await page.locator( '.attachments-browser .attachment' ).first().click();
+		await bulkBar.getByRole( 'button', { name: 'Remove from Collection' } ).click();
+		await expect( collectionBtn.locator( '.wpmc-sidebar__count' ) ).toHaveText( '0' );
+
+		// Delete the collection and verify the image still exists in All Media.
+		await page.locator( '.wpmc-sidebar__row', { hasText: testCollectionName } )
+			.locator( '.wpmc-sidebar__delete-btn' )
+			.click();
+		await page.locator( '.components-modal__frame' )
+			.getByRole( 'button', { name: 'Delete Collection' } )
+			.click();
+
+		await expect( collectionBtn ).toHaveCount( 0 );
+		await page.locator( '.wpmc-sidebar__item', { hasText: 'All Media' } ).click();
+		await expect( page.locator( '.attachments-browser .attachment' ).first() ).toBeVisible();
+
+		fs.unlinkSync( tempFile );
+	} );
+} );
