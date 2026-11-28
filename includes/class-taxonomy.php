@@ -372,13 +372,16 @@ class Taxonomy {
 		$new_parent_id = isset( $_REQUEST['wpmc_new_collection_parent'] ) ? absint( $_REQUEST['wpmc_new_collection_parent'] ) : 0;
 
 		if ( '' !== $new_name && mb_strlen( $new_name ) <= 120 && Permissions::can_create_collection() ) {
-			$existing = get_term_by( 'name', $new_name, self::TAXONOMY );
-			if ( $existing && ! is_wp_error( $existing ) ) {
-				$collection_id = (int) $existing->term_id;
+			if ( $new_parent_id > 0 && ( ! term_exists( $new_parent_id, self::TAXONOMY ) || self::get_depth_for_parent( $new_parent_id ) > 3 ) ) {
+				$new_parent_id = 0;
+			}
+
+			$existing = term_exists( $new_name, self::TAXONOMY, $new_parent_id );
+			if ( is_array( $existing ) && isset( $existing['term_id'] ) ) {
+				$collection_id = (int) $existing['term_id'];
+			} elseif ( is_int( $existing ) && $existing > 0 ) {
+				$collection_id = $existing;
 			} else {
-				if ( $new_parent_id > 0 && ( ! term_exists( $new_parent_id, self::TAXONOMY ) || self::get_depth_for_parent( $new_parent_id ) > 3 ) ) {
-					$new_parent_id = 0;
-				}
 				$inserted = wp_insert_term(
 					$new_name,
 					self::TAXONOMY,

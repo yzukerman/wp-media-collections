@@ -23,7 +23,7 @@ class Admin {
 	 */
 	public static function init(): void {
 		add_action( 'wp_enqueue_media', array( __CLASS__, 'enqueue_assets' ) );
-		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'maybe_enqueue_on_upload_screen' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'maybe_enqueue_on_upload_screen' ), 20 );
 		add_action( 'restrict_manage_posts', array( __CLASS__, 'render_list_view_filter' ) );
 		add_action( 'pre-upload-ui', array( __CLASS__, 'render_media_new_upload_selector' ) );
 	}
@@ -62,7 +62,13 @@ class Admin {
 				'version'      => WPMC_VERSION,
 			);
 
-		$deps = array_unique( array_merge( $asset['dependencies'], array( 'media-views' ) ) );
+		global $pagenow;
+		$deps = $asset['dependencies'];
+		if ( 'media-new.php' === $pagenow ) {
+			$deps = array_unique( array_merge( $deps, array( 'plupload-handlers' ) ) );
+		} else {
+			$deps = array_unique( array_merge( $deps, array( 'media-views' ) ) );
+		}
 
 		wp_enqueue_style( 'wp-components' );
 

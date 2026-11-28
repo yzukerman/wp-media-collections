@@ -226,6 +226,14 @@ class REST_Controller extends \WP_REST_Controller {
 			}
 		}
 
+		if ( term_exists( $name, Taxonomy::TAXONOMY, $parent_id ) ) {
+			return new \WP_Error(
+				'wpmc_duplicate_name',
+				__( 'A collection with that name already exists.', 'wp-media-collections' ),
+				array( 'status' => 400 )
+			);
+		}
+
 		$description = sanitize_textarea_field( (string) ( $request->get_param( 'description' ) ?? '' ) );
 		$result      = wp_insert_term(
 			$name,

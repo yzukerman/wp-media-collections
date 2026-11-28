@@ -258,8 +258,17 @@ function get_term_by( string $field, $value, string $taxonomy ) {
 	}
 	return false;
 }
-function term_exists( $term, string $taxonomy = '' ) {
-	return isset( WPMC_Test_Store::$terms[ (int) $term ] ) ? (int) $term : null;
+function term_exists( $term, string $taxonomy = '', ?int $parent = null ) {
+	if ( is_numeric( $term ) ) {
+		$id = (int) $term;
+		return isset( WPMC_Test_Store::$terms[ $id ] ) ? $id : null;
+	}
+	foreach ( WPMC_Test_Store::$terms as $t ) {
+		if ( $t->name === (string) $term && ( null === $parent || $t->parent === (int) $parent ) ) {
+			return array( 'term_id' => $t->term_id );
+		}
+	}
+	return null;
 }
 function get_terms( array $args ) {
 	$parent = $args['parent'] ?? null;

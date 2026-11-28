@@ -195,4 +195,41 @@ test.describe( 'WP Media Collections — Phase 1 Workflow', () => {
 
 		fs.unlinkSync( tempFile );
 	} );
+
+	test( 'uploads image via media-new.php directly into an existing collection', async ( { page } ) => {
+		const tempFile = createTempPng( `wpmc-medianew-${ Date.now() }.png` );
+		const targetName = `E2E MediaNew Target ${ Date.now() }`;
+
+		// Create target collection first in Media Library.
+		await page.goto( '/wp-admin/upload.php?mode=grid' );
+		await page.click( '.wpmc-sidebar__create-btn' );
+		const modal = page.locator( '.components-modal__frame' );
+		await modal.locator( 'input[type="text"]' ).fill( targetName );
+		await modal.getByRole( 'button', { name: 'Create' } ).click();
+		await expect( page.locator( '.wpmc-sidebar__item', { hasText: targetName } ) ).toBeVisible();
+
+		// Go to Media -> Add New Media File (media-new.php) and upload into that collection.
+		await page.goto( '/wp-admin/media-new.php' );
+		const uploadBox = page.locator( '.wpmc-upload-target--media-new' );
+		await expect( uploadBox ).toBeVisible();
+		await uploadBox.locator( '.wpmc-upload-target__select' ).selectOption( { label: targetName } );
+
+		await page.locator( 'input[type="file"]' ).first().setInputFiles( tempFile );
+		await expect( page.locator( '.media-item .edit-attachment' ).first() ).toBeVisible( { timeout: 15_000 } );
+
+		// Verify collection count is now 1, then clean up.
+		await page.goto( '/wp-admin/upload.php?mode=grid' );
+		const colBtn = page.locator( '.wpmc-sidebar__item', { hasText: targetName } );
+		await expect( colBtn.locator( '.wpmc-sidebar__count' ) ).toHaveText( '1' );
+
+		await page.locator( '.wpmc-sidebar__row', { hasText: targetName } )
+			.locator( '.wpmc-sidebar__delete-btn' )
+			.click();
+		await page.locator( '.components-modal__frame' )
+			.getByRole( 'button', { name: 'Delete Collection' } )
+			.click();
+		await expect( colBtn ).toHaveCount( 0 );
+
+		fs.unlinkSync( tempFile );
+	} );
 } );

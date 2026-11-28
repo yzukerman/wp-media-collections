@@ -43,13 +43,29 @@ export function syncUploadMultipartParams( uploaderInstance ) {
 	}
 }
 
-export function bindUploadTargetDom( container ) {
+export function attachUploaderHooks( pluploadInstance ) {
+	if ( ! pluploadInstance || typeof pluploadInstance.bind !== 'function' || pluploadInstance._wpmcBound ) {
+		return;
+	}
+	pluploadInstance._wpmcBound = true;
+
+	pluploadInstance.bind( 'BeforeUpload', ( up ) => {
+		syncUploadMultipartParams( up );
+	} );
+	pluploadInstance.bind( 'UploadComplete', () => {
+		loadCollections();
+	} );
+}
+
+export function bindUploadTargetDom( container, pluploadInstance = null ) {
 	const select = container.querySelector( '.wpmc-upload-target__select' );
 	const input = container.querySelector( '.wpmc-upload-target__new-name' );
 	const parentSelect = container.querySelector( '.wpmc-upload-target__parent' );
 	if ( ! select || ! input ) {
 		return;
 	}
+
+	attachUploaderHooks( pluploadInstance || window.uploader );
 
 	const updateState = () => {
 		const isNew = select.value === '__new__';
@@ -60,7 +76,7 @@ export function bindUploadTargetDom( container ) {
 		if ( parentSelect ) {
 			parentSelect.style.display = isNew ? 'inline-block' : 'none';
 		}
-		syncUploadMultipartParams( window.uploader );
+		syncUploadMultipartParams( pluploadInstance || window.uploader );
 	};
 
 	select.addEventListener( 'change', updateState );
@@ -92,27 +108,18 @@ export function refreshActiveBrowser() {
 }
 
 export function initWpMediaBridge() {
+	if ( window.plupload?.Uploader?.prototype?.init ) {
+		const origPluploadInit = window.plupload.Uploader.prototype.init;
+		window.plupload.Uploader.prototype.init = function () {
+			const res = origPluploadInit.apply( this, arguments );
+			attachUploaderHooks( this );
+			return res;
+		};
+	}
+
 	const wpMedia = window.wp?.media;
 	if ( ! wpMedia?.view?.AttachmentsBrowser ) {
 		return;
-	}
-
-	if ( window.wp?.Uploader ) {
-		const OriginalUploader = window.wp.Uploader;
-		const originalInit = OriginalUploader.prototype.init;
-		OriginalUploader.prototype.init = function () {
-			if ( originalInit ) {
-				originalInit.apply( this, arguments );
-			}
-			if ( this.uploader ) {
-				this.uploader.bind( 'BeforeUpload', ( up ) => {
-					syncUploadMultipartParams( up );
-				} );
-				this.uploader.bind( 'UploadComplete', () => {
-					loadCollections();
-				} );
-			}
-		};
 	}
 
 	if ( wpMedia.view.UploaderInline ) {
@@ -226,7 +233,11 @@ export function initWpMediaBridge() {
 				box.appendChild( input );
 				box.appendChild( parentSelect );
 
-				bindUploadTargetDom( box );
+				const pluploadInst =
+					this.controller?.uploader?.uploader?.uploader ||
+					this.options?.uploader?.uploader ||
+					( typeof window.uploader?.bind === 'function' ? window.uploader : null );
+				bindUploadTargetDom( box, pluploadInst );
 			},
 		} );
 	}
