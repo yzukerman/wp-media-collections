@@ -202,6 +202,7 @@ class Admin {
 		}
 
 		echo '<div class="wpmc-upload-target wpmc-upload-target--media-new">';
+		echo '<div class="wpmc-upload-target__row">';
 		echo '<label for="wpmc-upload-collection-select">' . esc_html__( 'Add uploads to collection:', 'wp-media-collections' ) . '</label> ';
 		echo '<select id="wpmc-upload-collection-select" class="wpmc-upload-target__select">';
 		echo '<option value="">' . esc_html__( 'None (Uncategorized)', 'wp-media-collections' ) . '</option>';
@@ -216,6 +217,8 @@ class Admin {
 		echo '<option value="0">' . esc_html__( 'No parent (Top level)', 'wp-media-collections' ) . '</option>';
 		echo $static_options; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 		echo '</select>';
+		echo '</div>';
+		echo '<div class="wpmc-upload-target__hint"></div>';
 		echo '</div>';
 	}
 }

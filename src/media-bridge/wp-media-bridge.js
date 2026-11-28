@@ -13,7 +13,76 @@ const uploadTarget = {
 	collectionId: '',
 	newName: '',
 	newParentId: '0',
+	lastNotice: '',
+	lastTargetName: '',
+	batchCount: 0,
 };
+
+function updateUploadStatusHint( container ) {
+	const hint = container?.querySelector( '.wpmc-upload-target__hint' );
+	if ( ! hint ) {
+		return;
+	}
+
+	const select = container.querySelector( '.wpmc-upload-target__select' );
+	const input = container.querySelector( '.wpmc-upload-target__new-name' );
+	const val = select ? select.value : '';
+	const newName = input ? input.value.trim() : '';
+
+	if ( val === '__new__' ) {
+		hint.textContent = newName
+			? `"${ newName }" will be created automatically when you drop or select files.`
+			: 'Enter a collection name — it will be created when you drop or select files.';
+		hint.className = 'wpmc-upload-target__hint is-pending';
+	} else if ( val ) {
+		const label = select.options[ select.selectedIndex ]?.textContent || 'selected collection';
+		hint.textContent = `✓ New uploads will be added to "${ label }".`;
+		hint.className = 'wpmc-upload-target__hint is-ready';
+	} else {
+		hint.textContent = '';
+		hint.className = 'wpmc-upload-target__hint';
+	}
+}
+
+function renderPostUploadNotice( container, message, collectionName ) {
+	let notice = container?.querySelector( '.wpmc-upload-target__notice' );
+	if ( ! message ) {
+		if ( notice ) {
+			notice.remove();
+		}
+		return;
+	}
+
+	if ( ! notice ) {
+		notice = document.createElement( 'div' );
+		notice.className = 'wpmc-upload-target__notice';
+		container.appendChild( notice );
+	}
+
+	notice.innerHTML = '';
+	const text = document.createElement( 'span' );
+	text.textContent = message;
+	notice.appendChild( text );
+
+	if ( window.wpmcData?.isMediaLibrary && collectionName ) {
+		const viewBtn = document.createElement( 'button' );
+		viewBtn.type = 'button';
+		viewBtn.className = 'button button-small wpmc-upload-target__view-btn';
+		viewBtn.textContent = 'View Collection';
+		viewBtn.addEventListener( 'click', () => {
+			const col = getState().collections.find( ( c ) => c.name === collectionName );
+			if ( col ) {
+				setActiveCollection( String( col.id ) );
+				applyCollectionFilterToBrowser( String( col.id ) );
+			}
+			const closeBtn = document.querySelector( '.uploader-inline .close' );
+			if ( closeBtn ) {
+				closeBtn.click();
+			}
+		} );
+		notice.appendChild( viewBtn );
+	}
+}
 
 export function syncUploadMultipartParams( uploaderInstance ) {
 	const params =
@@ -52,8 +121,57 @@ export function attachUploaderHooks( pluploadInstance ) {
 	pluploadInstance.bind( 'BeforeUpload', ( up ) => {
 		syncUploadMultipartParams( up );
 	} );
-	pluploadInstance.bind( 'UploadComplete', () => {
-		loadCollections();
+	pluploadInstance.bind( 'FileUploaded', () => {
+		uploadTarget.batchCount += 1;
+	} );
+	pluploadInstance.bind( 'UploadComplete', async () => {
+		const count = uploadTarget.batchCount;
+		uploadTarget.batchCount = 0;
+
+		const targetName =
+			uploadTarget.collectionId === '__new__'
+				? uploadTarget.newName.trim()
+				: uploadTarget.lastTargetName;
+
+		await loadCollections();
+
+		if ( count > 0 && targetName ) {
+			uploadTarget.lastNotice = `✓ Uploaded ${ count } ${ count === 1 ? 'photo' : 'photos' } to "${ targetName }".`;
+			if ( uploadTarget.collectionId === '__new__' ) {
+				const created = getState().collections.find( ( c ) => c.name === targetName );
+				if ( created ) {
+					uploadTarget.collectionId = String( created.id );
+					uploadTarget.newName = '';
+				}
+			}
+			document.querySelectorAll( '.wpmc-upload-target' ).forEach( ( el ) => {
+				renderPostUploadNotice( el, uploadTarget.lastNotice, targetName );
+			} );
+		}
+	} );
+}
+
+export function preventAccidentalDropNavigation() {
+	if ( window._wpmcDropGuardBound ) {
+		return;
+	}
+	window._wpmcDropGuardBound = true;
+
+	// Prevent browser from opening dropped files in new tabs if dropped outside a Plupload dropzone.
+	document.addEventListener( 'dragover', ( e ) => {
+		if ( e.dataTransfer?.types?.includes( 'Files' ) ) {
+			e.preventDefault();
+		}
+	} );
+
+	document.addEventListener( 'drop', ( e ) => {
+		if ( ! e.dataTransfer?.types?.includes( 'Files' ) ) {
+			return;
+		}
+		const insidePlupload = e.target?.closest?.( '#drag-drop-area, .uploader-window, .moxie-shim' );
+		if ( ! insidePlupload ) {
+			e.preventDefault();
+		}
 	} );
 }
 
@@ -65,18 +183,48 @@ export function bindUploadTargetDom( container, pluploadInstance = null ) {
 		return;
 	}
 
+	preventAccidentalDropNavigation();
 	attachUploaderHooks( pluploadInstance || window.uploader );
+
+	// Forward files dropped directly onto our upload-target bar into Plupload.
+	if ( ! container._wpmcDropBound ) {
+		container._wpmcDropBound = true;
+		container.addEventListener( 'dragover', ( e ) => {
+			if ( e.dataTransfer?.types?.includes( 'Files' ) ) {
+				e.preventDefault();
+				container.classList.add( 'is-dragover' );
+			}
+		} );
+		container.addEventListener( 'dragleave', () => {
+			container.classList.remove( 'is-dragover' );
+		} );
+		container.addEventListener( 'drop', ( e ) => {
+			container.classList.remove( 'is-dragover' );
+			const files = e.dataTransfer?.files;
+			const targetUp = pluploadInstance || ( typeof window.uploader?.addFile === 'function' ? window.uploader : null );
+			if ( files?.length && targetUp && typeof targetUp.addFile === 'function' ) {
+				e.preventDefault();
+				e.stopPropagation();
+				Array.from( files ).forEach( ( file ) => targetUp.addFile( file ) );
+			}
+		} );
+	}
 
 	const updateState = () => {
 		const isNew = select.value === '__new__';
 		uploadTarget.collectionId = select.value;
 		uploadTarget.newName = input.value;
 		uploadTarget.newParentId = parentSelect ? parentSelect.value : '0';
+		uploadTarget.lastTargetName =
+			! isNew && select.value
+				? select.options[ select.selectedIndex ]?.textContent || ''
+				: '';
 		input.style.display = isNew ? 'inline-block' : 'none';
 		if ( parentSelect ) {
 			parentSelect.style.display = isNew ? 'inline-block' : 'none';
 		}
 		syncUploadMultipartParams( pluploadInstance || window.uploader );
+		updateUploadStatusHint( container );
 	};
 
 	select.addEventListener( 'change', updateState );
@@ -228,16 +376,28 @@ export function initWpMediaBridge() {
 				} );
 				parentSelect.value = prevParent;
 
-				box.appendChild( label );
-				box.appendChild( select );
-				box.appendChild( input );
-				box.appendChild( parentSelect );
+				const row = document.createElement( 'div' );
+				row.className = 'wpmc-upload-target__row';
+				row.appendChild( label );
+				row.appendChild( select );
+				row.appendChild( input );
+				row.appendChild( parentSelect );
+
+				const hint = document.createElement( 'div' );
+				hint.className = 'wpmc-upload-target__hint';
+
+				box.appendChild( row );
+				box.appendChild( hint );
 
 				const pluploadInst =
 					this.controller?.uploader?.uploader?.uploader ||
 					this.options?.uploader?.uploader ||
 					( typeof window.uploader?.bind === 'function' ? window.uploader : null );
 				bindUploadTargetDom( box, pluploadInst );
+
+				if ( uploadTarget.lastNotice ) {
+					renderPostUploadNotice( box, uploadTarget.lastNotice, uploadTarget.lastTargetName );
+				}
 			},
 		} );
 	}
