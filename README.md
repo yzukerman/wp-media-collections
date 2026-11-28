@@ -58,6 +58,7 @@ wp-media-collections/
 
 * **Local Prototyping:** Symlinked into Local's `vibe-photo` site at `app/public/wp-content/plugins/wp-media-collections`.
 * **Build Assets:** `npm install && npm run build`
+* **Package Distribution ZIP:** `npm run plugin-zip` (see [dist/BUILD.md](dist/BUILD.md) for full build and install instructions)
 * **Run Unit & Functional Tests:**
   * **PHP Unit:** `php tests/phpunit/run-tests.php` (24 assertions covering permissions, query filters, multi-collection ordering, and non-destructive deletion)
   * **JS Unit:** `npm run test:unit` (Jest unit tests via `@wordpress/scripts`)
