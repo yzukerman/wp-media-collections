@@ -35,4 +35,9 @@ describe( 'buildCollectionTree', () => {
 		const tree = buildCollectionTree( sample, 'port' );
 		expect( tree.map( ( c ) => [ c.id, c.depth ] ) ).toEqual( [ [ 2, 0 ] ] );
 	} );
+
+	it( 'hides descendants when parent is collapsed', () => {
+		const tree = buildCollectionTree( sample, '', new Set( [ 1 ] ) );
+		expect( tree.map( ( c ) => c.id ) ).toEqual( [ 1, 4 ] );
+	} );
 } );

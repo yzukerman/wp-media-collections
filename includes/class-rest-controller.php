@@ -226,6 +226,14 @@ class REST_Controller extends \WP_REST_Controller {
 			}
 		}
 
+		if ( term_exists( $name, Taxonomy::TAXONOMY, $parent_id ) ) {
+			return new \WP_Error(
+				'wpmc_duplicate_name',
+				__( 'A collection with that name already exists.', 'wp-media-collections' ),
+				array( 'status' => 400 )
+			);
+		}
+
 		$description = sanitize_textarea_field( (string) ( $request->get_param( 'description' ) ?? '' ) );
 		$result      = wp_insert_term(
 			$name,
@@ -276,11 +284,20 @@ class REST_Controller extends \WP_REST_Controller {
 			return new \WP_Error( 'wpmc_not_found', __( 'Collection not found.', 'wp-media-collections' ), array( 'status' => 404 ) );
 		}
 
+		$target_parent = $request->has_param( 'parent_id' )
+			? absint( $request->get_param( 'parent_id' ) )
+			: (int) $term->parent;
+
 		$update_args = array();
 		if ( $request->has_param( 'name' ) ) {
 			$name = trim( sanitize_text_field( (string) $request->get_param( 'name' ) ) );
 			if ( '' === $name || mb_strlen( $name ) > 120 ) {
 				return new \WP_Error( 'wpmc_invalid_name', __( 'Collection name must be 1–120 characters.', 'wp-media-collections' ), array( 'status' => 400 ) );
+			}
+			$existing    = term_exists( $name, Taxonomy::TAXONOMY, $target_parent );
+			$existing_id = is_array( $existing ) ? (int) ( $existing['term_id'] ?? 0 ) : (int) $existing;
+			if ( strtolower( $name ) !== strtolower( $term->name ) && $existing_id > 0 && $existing_id !== $term_id ) {
+				return new \WP_Error( 'wpmc_duplicate_name', __( 'A collection with that name already exists.', 'wp-media-collections' ), array( 'status' => 400 ) );
 			}
 			$update_args['name'] = $name;
 		}

@@ -45,6 +45,7 @@ class Taxonomy {
 		add_action( 'deleted_term_relationships', array( __CLASS__, 'on_deleted_term_relationships' ), 10, 3 );
 		add_action( 'delete_attachment', array( __CLASS__, 'on_delete_attachment' ), 10, 1 );
 		add_action( 'delete_term', array( __CLASS__, 'on_delete_term' ), 10, 4 );
+		add_action( 'add_attachment', array( __CLASS__, 'on_add_attachment' ), 10, 1 );
 	}
 
 	/**
@@ -347,6 +348,70 @@ class Taxonomy {
 		}
 		Schema::delete_collection_items( absint( $term_id ) );
 		self::bump_cache_version();
+	}
+
+	/**
+	 * Assigns newly uploaded attachments to an existing or newly created collection
+	 * when wpmc_collection_id or wpmc_new_collection_name is provided in the upload request.
+	 *
+	 * @param int $attachment_id Newly created attachment post ID.
+	 * @return void
+	 */
+	public static function on_add_attachment( int $attachment_id ): void {
+		if ( ! Permissions::can_read_collections() ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Handled by async-upload / media-new nonce.
+		$collection_id = isset( $_REQUEST['wpmc_collection_id'] ) ? absint( $_REQUEST['wpmc_collection_id'] ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$new_name = isset( $_REQUEST['wpmc_new_collection_name'] )
+			? trim( sanitize_text_field( wp_unslash( $_REQUEST['wpmc_new_collection_name'] ) ) )
+			: '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$new_parent_id = isset( $_REQUEST['wpmc_new_collection_parent'] ) ? absint( $_REQUEST['wpmc_new_collection_parent'] ) : 0;
+
+		if ( '' !== $new_name && mb_strlen( $new_name ) <= 120 && Permissions::can_create_collection() ) {
+			if ( $new_parent_id > 0 && ( ! term_exists( $new_parent_id, self::TAXONOMY ) || self::get_depth_for_parent( $new_parent_id ) > 3 ) ) {
+				$new_parent_id = 0;
+			}
+
+			$existing = term_exists( $new_name, self::TAXONOMY, $new_parent_id );
+			if ( is_array( $existing ) && isset( $existing['term_id'] ) ) {
+				$collection_id = (int) $existing['term_id'];
+			} elseif ( is_int( $existing ) && $existing > 0 ) {
+				$collection_id = $existing;
+			} else {
+				$inserted = wp_insert_term(
+					$new_name,
+					self::TAXONOMY,
+					array( 'parent' => $new_parent_id )
+				);
+				if ( ! is_wp_error( $inserted ) && isset( $inserted['term_id'] ) ) {
+					$collection_id = (int) $inserted['term_id'];
+					update_term_meta( $collection_id, self::META_VISIBILITY, 'public' );
+					update_term_meta( $collection_id, self::META_COLLECTION_TYPE, 'static' );
+					update_term_meta( $collection_id, self::META_OWNER_ID, get_current_user_id() );
+					self::bump_cache_version();
+				}
+			}
+		}
+
+		if ( $collection_id <= 0 ) {
+			return;
+		}
+
+		if ( ! term_exists( $collection_id, self::TAXONOMY ) ) {
+			return;
+		}
+		if ( 'smart' === get_term_meta( $collection_id, self::META_COLLECTION_TYPE, true ) ) {
+			return;
+		}
+		if ( ! Permissions::can_curate_collection( $collection_id ) ) {
+			return;
+		}
+
+		self::add_items_to_collection( $collection_id, array( $attachment_id ) );
 	}
 
 	/**

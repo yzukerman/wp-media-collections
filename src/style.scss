@@ -62,7 +62,28 @@
 .wpmc-sidebar__row {
 	display: flex;
 	align-items: center;
-	gap: 4px;
+	gap: 2px;
+}
+
+.wpmc-sidebar__toggle-btn {
+	border: 0;
+	background: transparent;
+	color: #50575e;
+	cursor: pointer;
+	padding: 2px 4px;
+	width: 18px;
+	font-size: 11px;
+	line-height: 1;
+	flex-shrink: 0;
+}
+
+.wpmc-sidebar__toggle-btn:hover {
+	color: #1d2327;
+}
+
+.wpmc-sidebar__toggle-spacer {
+	width: 18px;
+	flex-shrink: 0;
 }
 
 .wpmc-sidebar__item {
@@ -204,6 +225,166 @@
 	min-width: 115px;
 	margin-right: 0 !important;
 	flex: 0 1 auto;
+}
+
+.wpmc-upload-target {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	margin: 10px auto 14px;
+	padding: 10px 14px;
+	background: #f6f7f7;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	max-width: 640px;
+}
+
+.wpmc-upload-target.is-dragover {
+	border-color: #2271b1;
+	background: #f0f6fc;
+}
+
+.wpmc-upload-target__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+}
+
+.wpmc-upload-target__hint {
+	font-size: 12px;
+	color: #50575e;
+}
+
+.wpmc-upload-target__hint.is-ready {
+	color: #00662a;
+	font-weight: 500;
+}
+
+.wpmc-upload-target__notice {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 10px;
+	background: #edfaef;
+	border: 1px solid #00a32a;
+	border-radius: 3px;
+	color: #1d2327;
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.wpmc-upload-toast {
+	position: fixed;
+	top: 46px;
+	right: 24px;
+	z-index: 160110;
+	min-width: 280px;
+	max-width: 380px;
+	padding: 12px 14px;
+	border-radius: 6px;
+	background: #1d2327;
+	color: #fff;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+	font-size: 13px;
+}
+
+.wpmc-upload-toast.is-done {
+	background: #00662a;
+}
+
+.wpmc-upload-toast__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	font-weight: 500;
+}
+
+.wpmc-upload-toast__pct {
+	font-variant-numeric: tabular-nums;
+	opacity: 0.9;
+}
+
+.wpmc-upload-toast__track {
+	margin-top: 8px;
+	height: 6px;
+	border-radius: 3px;
+	background: rgba(255, 255, 255, 0.2);
+	overflow: hidden;
+}
+
+.wpmc-upload-toast__fill {
+	height: 100%;
+	background: #72aee6;
+	transition: width 150ms ease;
+}
+
+.wpmc-upload-toast__close {
+	border: 0;
+	background: transparent;
+	color: #fff;
+	cursor: pointer;
+	font-size: 16px;
+	line-height: 1;
+	padding: 0 4px;
+}
+
+.wpmc-collection-header {
+	margin: 4px 0 10px;
+}
+
+.wpmc-collection-header__display,
+.wpmc-collection-header__form {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.wpmc-collection-header__title {
+	margin: 0;
+	font-size: 18px;
+	font-weight: 600;
+	color: #1d2327;
+}
+
+.wpmc-collection-header__edit-btn {
+	border: 1px solid #dcdcde;
+	background: #fff;
+	color: #50575e;
+	border-radius: 3px;
+	cursor: pointer;
+	padding: 2px 7px;
+	font-size: 14px;
+	line-height: 1.4;
+}
+
+.wpmc-collection-header__edit-btn:hover {
+	border-color: #2271b1;
+	color: #2271b1;
+}
+
+.wpmc-collection-header__input {
+	min-width: 240px;
+	padding: 4px 8px;
+	font-size: 15px;
+}
+
+.wpmc-collection-header__error {
+	color: #d63638;
+	font-size: 12px;
+}
+
+.wpmc-upload-target label {
+	font-weight: 600;
+	font-size: 13px;
+}
+
+.wpmc-upload-target__select,
+.wpmc-upload-target__new-name {
+	min-height: 30px;
 }
 
 @media (max-width: 960px) {

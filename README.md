@@ -6,7 +6,7 @@ Enhancement to WordPress's native Media Library to organize, curate, and filter 
 
 ### Phase 1 — Core Collections Workflow (Implemented)
 * **Non-Destructive Virtual Collections:** Group images without moving files in `/wp-content/uploads/` or modifying attachment URLs. Deleting a collection removes only the collection and its membership links—never the underlying media files or `wp_posts` records.
-* **Normal Upload Workflow Preserved:** Upload images via WordPress's standard Media Library uploader (`upload.php` / `media-new.php`).
+* **Normal Upload Workflow & Direct Collection Assignment:** Upload images via WordPress's standard Media Library uploader (`upload.php`, `media-new.php`, or the `wp.media` Modal) and optionally assign uploads directly to an existing collection or create a new collection inline during upload.
 * **Collection Management & Hierarchy:**
   * Collapsible **Collections** sidebar in the Media Library (`All Media`, `Uncategorized`, nested tree up to 3 levels, live search, `+ New Collection`, and non-destructive delete confirmation).
   * `wpmc_collection` hierarchical taxonomy + custom `{prefix}wpmc_collection_items` order/audit table (`dbDelta()`).

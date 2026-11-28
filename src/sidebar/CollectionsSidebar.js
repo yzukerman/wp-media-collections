@@ -3,14 +3,14 @@ import { Button, TextControl, Modal, ToggleControl, SelectControl, Notice } from
 import { __ } from '@wordpress/i18n';
 import { createCollection, deleteCollection } from '../api/collections';
 
-export function buildCollectionTree( collections, search = '' ) {
+export function buildCollectionTree( collections, search = '', collapsedParents = new Set() ) {
 	const term = search.trim().toLowerCase();
 	const filtered = term
 		? collections.filter( ( c ) => c.name.toLowerCase().includes( term ) )
 		: collections;
 
 	if ( term ) {
-		return filtered.map( ( c ) => ( { ...c, children: [], depth: 0 } ) );
+		return filtered.map( ( c ) => ( { ...c, children: [], depth: 0, hasChildren: false } ) );
 	}
 
 	const byId = new Map();
@@ -28,8 +28,9 @@ export function buildCollectionTree( collections, search = '' ) {
 	const flattened = [];
 	const walk = ( nodes, depth ) => {
 		nodes.forEach( ( node ) => {
-			flattened.push( { ...node, depth } );
-			if ( node.children.length ) {
+			const hasChildren = node.children.length > 0;
+			flattened.push( { ...node, depth, hasChildren } );
+			if ( hasChildren && ! collapsedParents.has( node.id ) ) {
 				walk( node.children, depth + 1 );
 			}
 		} );
@@ -61,10 +62,23 @@ export default function CollectionsSidebar( {
 	const [ submitting, setSubmitting ] = useState( false );
 	const [ formError, setFormError ] = useState( '' );
 	const [ deleteTarget, setDeleteTarget ] = useState( null );
+	const [ collapsedParents, setCollapsedParents ] = useState( () => new Set() );
+
+	const toggleParent = ( parentId ) => {
+		setCollapsedParents( ( prev ) => {
+			const next = new Set( prev );
+			if ( next.has( parentId ) ) {
+				next.delete( parentId );
+			} else {
+				next.add( parentId );
+			}
+			return next;
+		} );
+	};
 
 	const treeItems = useMemo(
-		() => buildCollectionTree( collections, search ),
-		[ collections, search ]
+		() => buildCollectionTree( collections, search, collapsedParents ),
+		[ collections, search, collapsedParents ]
 	);
 
 	const parentOptions = useMemo( () => {
@@ -207,6 +221,23 @@ export default function CollectionsSidebar( {
 						className="wpmc-sidebar__row"
 						style={ { paddingLeft: `${ col.depth * 14 }px` } }
 					>
+						{ col.hasChildren ? (
+							<button
+								type="button"
+								className="wpmc-sidebar__toggle-btn"
+								aria-label={
+									collapsedParents.has( col.id )
+										? __( 'Expand sub-collections', 'wp-media-collections' )
+										: __( 'Collapse sub-collections', 'wp-media-collections' )
+								}
+								aria-expanded={ ! collapsedParents.has( col.id ) }
+								onClick={ () => toggleParent( col.id ) }
+							>
+								{ collapsedParents.has( col.id ) ? '▸' : '▾' }
+							</button>
+						) : (
+							<span className="wpmc-sidebar__toggle-spacer" />
+						) }
 						<button
 							type="button"
 							className={ `wpmc-sidebar__item ${ String( activeCollection ) === String( col.id ) ? 'is-active' : '' }` }
