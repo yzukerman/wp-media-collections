@@ -52,6 +52,12 @@ export default function CollectionsSidebar( {
 	const [ newName, setNewName ] = useState( '' );
 	const [ newParentId, setNewParentId ] = useState( '0' );
 	const [ isPrivate, setIsPrivate ] = useState( false );
+	const [ collectionType, setCollectionType ] = useState( 'static' );
+	const [ dateField, setDateField ] = useState( 'upload_date' );
+	const [ dateOperator, setDateOperator ] = useState( 'last_days' );
+	const [ days, setDays ] = useState( '30' );
+	const [ startDate, setStartDate ] = useState( '' );
+	const [ endDate, setEndDate ] = useState( '' );
 	const [ submitting, setSubmitting ] = useState( false );
 	const [ formError, setFormError ] = useState( '' );
 	const [ deleteTarget, setDeleteTarget ] = useState( null );
@@ -78,14 +84,26 @@ export default function CollectionsSidebar( {
 		setSubmitting( true );
 		setFormError( '' );
 		try {
-			const created = await createCollection( {
+			const payload = {
 				name: newName.trim(),
 				parent_id: Number( newParentId ) || 0,
 				visibility: isPrivate ? 'private' : 'public',
-			} );
+				collection_type: collectionType,
+			};
+			if ( collectionType === 'smart' ) {
+				payload.smart_rules = {
+					date_field: dateField,
+					operator: dateOperator,
+					days: Number( days ) || 30,
+					start_date: startDate,
+					end_date: endDate,
+				};
+			}
+			const created = await createCollection( payload );
 			setNewName( '' );
 			setNewParentId( '0' );
 			setIsPrivate( false );
+			setCollectionType( 'static' );
 			setIsCreateOpen( false );
 			if ( created?.id ) {
 				onSelectCollection( String( created.id ) );
@@ -195,6 +213,7 @@ export default function CollectionsSidebar( {
 							onClick={ () => onSelectCollection( String( col.id ) ) }
 						>
 							<span className="wpmc-sidebar__item-label">
+								{ col.collection_type === 'smart' ? '⚡ ' : '' }
 								{ col.visibility === 'private' ? '🔒 ' : '' }
 								{ col.name }
 							</span>
@@ -237,11 +256,71 @@ export default function CollectionsSidebar( {
 							autoFocus
 						/>
 						<SelectControl
-							label={ __( 'Parent Collection', 'wp-media-collections' ) }
-							value={ newParentId }
-							options={ parentOptions }
-							onChange={ setNewParentId }
+							label={ __( 'Collection Type', 'wp-media-collections' ) }
+							value={ collectionType }
+							options={ [
+								{ label: __( 'Manual (Static)', 'wp-media-collections' ), value: 'static' },
+								{ label: __( 'Automatic (Date Rule)', 'wp-media-collections' ), value: 'smart' },
+							] }
+							onChange={ setCollectionType }
 						/>
+						{ collectionType === 'static' && (
+							<SelectControl
+								label={ __( 'Parent Collection', 'wp-media-collections' ) }
+								value={ newParentId }
+								options={ parentOptions }
+								onChange={ setNewParentId }
+							/>
+						) }
+						{ collectionType === 'smart' && (
+							<div className="wpmc-smart-rules">
+								<SelectControl
+									label={ __( 'Filter By', 'wp-media-collections' ) }
+									value={ dateField }
+									options={ [
+										{ label: __( 'Upload Date', 'wp-media-collections' ), value: 'upload_date' },
+										{ label: __( 'Date Taken (EXIF)', 'wp-media-collections' ), value: 'date_taken' },
+									] }
+									onChange={ setDateField }
+								/>
+								<SelectControl
+									label={ __( 'Condition', 'wp-media-collections' ) }
+									value={ dateOperator }
+									options={ [
+										{ label: __( 'In the last N days', 'wp-media-collections' ), value: 'last_days' },
+										{ label: __( 'Between dates', 'wp-media-collections' ), value: 'between' },
+										{ label: __( 'On or after', 'wp-media-collections' ), value: 'after' },
+										{ label: __( 'On or before', 'wp-media-collections' ), value: 'before' },
+									] }
+									onChange={ setDateOperator }
+								/>
+								{ dateOperator === 'last_days' && (
+									<TextControl
+										label={ __( 'Number of days', 'wp-media-collections' ) }
+										type="number"
+										min={ 1 }
+										value={ days }
+										onChange={ setDays }
+									/>
+								) }
+								{ ( dateOperator === 'between' || dateOperator === 'after' ) && (
+									<TextControl
+										label={ __( 'Start Date', 'wp-media-collections' ) }
+										type="date"
+										value={ startDate }
+										onChange={ setStartDate }
+									/>
+								) }
+								{ ( dateOperator === 'between' || dateOperator === 'before' ) && (
+									<TextControl
+										label={ __( 'End Date', 'wp-media-collections' ) }
+										type="date"
+										value={ endDate }
+										onChange={ setEndDate }
+									/>
+								) }
+							</div>
+						) }
 						<ToggleControl
 							label={ __( 'Private (only visible to you and admins)', 'wp-media-collections' ) }
 							checked={ isPrivate }

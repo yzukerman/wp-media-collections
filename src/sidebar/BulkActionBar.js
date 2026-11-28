@@ -17,13 +17,16 @@ export default function BulkActionBar( {
 		return null;
 	}
 
+	const staticCollections = collections.filter( ( c ) => c.collection_type !== 'smart' );
 	const options = [
 		{ label: __( 'Choose a collection…', 'wp-media-collections' ), value: '' },
-		...collections.map( ( c ) => ( { label: c.name, value: String( c.id ) } ) ),
+		...staticCollections.map( ( c ) => ( { label: c.name, value: String( c.id ) } ) ),
 	];
 
 	const activeNumericId =
 		activeCollection && activeCollection !== 'unassigned' ? Number( activeCollection ) : 0;
+	const activeColObj = collections.find( ( c ) => Number( c.id ) === activeNumericId );
+	const canRemoveFromActive = activeNumericId > 0 && activeColObj?.collection_type !== 'smart';
 
 	const handleAdd = async () => {
 		if ( ! targetCollectionId ) {
@@ -79,7 +82,7 @@ export default function BulkActionBar( {
 					{ __( 'Add to Collection', 'wp-media-collections' ) }
 				</Button>
 
-				{ activeNumericId > 0 && (
+				{ canRemoveFromActive && (
 					<Button
 						variant="secondary"
 						size="compact"

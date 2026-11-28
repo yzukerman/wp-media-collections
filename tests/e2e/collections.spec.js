@@ -133,4 +133,34 @@ test.describe( 'WP Media Collections — Phase 1 Workflow', () => {
 
 		fs.unlinkSync( tempFile );
 	} );
+
+	test( 'creates automatic smart collection by upload date and filters in Media Library', async ( { page } ) => {
+		const smartName = `E2E Smart Recent ${ Date.now() }`;
+
+		await page.goto( '/wp-admin/upload.php?mode=grid' );
+		await expect( page.locator( '.wpmc-sidebar' ) ).toBeVisible();
+
+		await page.click( '.wpmc-sidebar__create-btn' );
+		const modal = page.locator( '.components-modal__frame' );
+		await expect( modal ).toBeVisible();
+
+		await modal.locator( 'input[type="text"]' ).fill( smartName );
+		await modal.getByLabel( 'Collection Type' ).selectOption( 'smart' );
+		await modal.getByLabel( 'Filter By' ).selectOption( 'upload_date' );
+		await modal.getByLabel( 'Condition' ).selectOption( 'last_days' );
+		await modal.getByRole( 'button', { name: 'Create' } ).click();
+
+		const smartBtn = page.locator( '.wpmc-sidebar__item', { hasText: smartName } );
+		await expect( smartBtn ).toBeVisible();
+		await expect( smartBtn ).toContainText( '⚡' );
+
+		// Clean up smart collection.
+		await page.locator( '.wpmc-sidebar__row', { hasText: smartName } )
+			.locator( '.wpmc-sidebar__delete-btn' )
+			.click();
+		await page.locator( '.components-modal__frame' )
+			.getByRole( 'button', { name: 'Delete Collection' } )
+			.click();
+		await expect( smartBtn ).toHaveCount( 0 );
+	} );
 } );
