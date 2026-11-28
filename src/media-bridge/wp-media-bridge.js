@@ -256,6 +256,25 @@ export function refreshActiveBrowser() {
 }
 
 export function initWpMediaBridge() {
+	let lastSyncedActive = null;
+	subscribe( ( { collections, activeCollection } ) => {
+		if ( activeCollection === lastSyncedActive ) {
+			return;
+		}
+		lastSyncedActive = activeCollection;
+		const activeCol = collections.find(
+			( c ) => String( c.id ) === String( activeCollection ) && c.collection_type !== 'smart'
+		);
+		if ( activeCol ) {
+			uploadTarget.collectionId = String( activeCol.id );
+			uploadTarget.lastTargetName = activeCol.name;
+		} else if ( uploadTarget.collectionId !== '__new__' ) {
+			uploadTarget.collectionId = '';
+			uploadTarget.lastTargetName = '';
+		}
+		syncUploadMultipartParams();
+	} );
+
 	if ( window.plupload?.Uploader?.prototype?.init ) {
 		const origPluploadInit = window.plupload.Uploader.prototype.init;
 		window.plupload.Uploader.prototype.init = function () {

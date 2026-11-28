@@ -62,7 +62,28 @@
 .wpmc-sidebar__row {
 	display: flex;
 	align-items: center;
-	gap: 4px;
+	gap: 2px;
+}
+
+.wpmc-sidebar__toggle-btn {
+	border: 0;
+	background: transparent;
+	color: #50575e;
+	cursor: pointer;
+	padding: 2px 4px;
+	width: 18px;
+	font-size: 11px;
+	line-height: 1;
+	flex-shrink: 0;
+}
+
+.wpmc-sidebar__toggle-btn:hover {
+	color: #1d2327;
+}
+
+.wpmc-sidebar__toggle-spacer {
+	width: 18px;
+	flex-shrink: 0;
 }
 
 .wpmc-sidebar__item {
