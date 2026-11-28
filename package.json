@@ -6,6 +6,7 @@
   "scripts": {
     "build": "wp-scripts build src/index.js --output-path=build",
     "start": "wp-scripts start src/index.js --output-path=build",
+    "plugin-zip": "npm run build && python3 scripts/build-zip.py",
     "test:unit": "wp-scripts test-unit-js",
     "test:e2e": "playwright test",
     "lint:js": "wp-scripts lint-js src"
