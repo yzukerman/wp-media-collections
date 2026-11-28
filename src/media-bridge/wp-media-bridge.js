@@ -404,14 +404,33 @@ export function initWpMediaBridge() {
 					host.insertBefore( box, uploadUi || host.firstChild );
 				}
 
-				const activeStatic = staticCollections.some(
+				const activeStaticCol = staticCollections.find(
 					( c ) => String( c.id ) === String( activeCollection )
-				)
-					? String( activeCollection )
-					: '';
-				const selectedVal = prevVal !== undefined ? prevVal : activeStatic;
+				);
 
 				box.innerHTML = '';
+
+				if ( window.wpmcData?.isMediaLibrary && activeStaticCol ) {
+					const lockedNotice = document.createElement( 'div' );
+					lockedNotice.className = 'wpmc-upload-target__hint is-ready';
+					lockedNotice.textContent = `✓ New uploads will be added to "${ activeStaticCol.name }".`;
+					box.appendChild( lockedNotice );
+
+					const pluploadInst =
+						this.controller?.uploader?.uploader?.uploader ||
+						this.options?.uploader?.uploader ||
+						( typeof window.uploader?.bind === 'function' ? window.uploader : null );
+					preventAccidentalDropNavigation();
+					attachUploaderHooks( pluploadInst );
+
+					if ( uploadTarget.lastNotice ) {
+						renderPostUploadNotice( box, uploadTarget.lastNotice, activeStaticCol.name );
+					}
+					return;
+				}
+
+				const activeStatic = activeStaticCol ? String( activeStaticCol.id ) : '';
+				const selectedVal = prevVal !== undefined ? prevVal : activeStatic;
 
 				const label = document.createElement( 'label' );
 				label.textContent = 'Add uploads to collection: ';
