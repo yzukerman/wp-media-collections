@@ -26,6 +26,7 @@ require_once WPMC_PLUGIN_DIR . 'includes/class-schema.php';
 require_once WPMC_PLUGIN_DIR . 'includes/class-permissions.php';
 require_once WPMC_PLUGIN_DIR . 'includes/class-taxonomy.php';
 require_once WPMC_PLUGIN_DIR . 'includes/class-query-filters.php';
+require_once WPMC_PLUGIN_DIR . 'includes/class-smart-collections.php';
 require_once WPMC_PLUGIN_DIR . 'includes/class-rest-controller.php';
 require_once WPMC_PLUGIN_DIR . 'includes/class-admin.php';
 
@@ -41,6 +42,7 @@ function wpmc_init(): void {
 	WPMC\Schema::maybe_upgrade();
 	WPMC\Taxonomy::init();
 	WPMC\Query_Filters::init();
+	WPMC\Smart_Collections::init();
 	WPMC\REST_Controller::init();
 	WPMC\Admin::init();
 }

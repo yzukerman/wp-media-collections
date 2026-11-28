@@ -246,15 +246,18 @@ class REST_Controller extends \WP_REST_Controller {
 		$collection_type = 'smart' === $request->get_param( 'collection_type' ) ? 'smart' : 'static';
 		$smart_rules     = $request->get_param( 'smart_rules' );
 
+		$smart_rules_json = '{}';
+		if ( 'smart' === $collection_type ) {
+			$smart_rules_json = wp_json_encode( Smart_Collections::sanitize_rules( $smart_rules ) );
+		} elseif ( is_array( $smart_rules ) ) {
+			$smart_rules_json = wp_json_encode( $smart_rules );
+		}
+
 		update_term_meta( $term_id, Taxonomy::META_VISIBILITY, $visibility );
 		update_term_meta( $term_id, Taxonomy::META_COLOR, $color );
 		update_term_meta( $term_id, Taxonomy::META_COLLECTION_TYPE, $collection_type );
 		update_term_meta( $term_id, Taxonomy::META_OWNER_ID, get_current_user_id() );
-		update_term_meta(
-			$term_id,
-			Taxonomy::META_SMART_RULES,
-			is_array( $smart_rules ) ? wp_json_encode( $smart_rules ) : ( is_string( $smart_rules ) ? $smart_rules : '{}' )
-		);
+		update_term_meta( $term_id, Taxonomy::META_SMART_RULES, $smart_rules_json );
 
 		$term = get_term( $term_id, Taxonomy::TAXONOMY );
 		return rest_ensure_response( $this->format_collection( $term ) );
@@ -311,6 +314,10 @@ class REST_Controller extends \WP_REST_Controller {
 		if ( $request->has_param( 'cover_attachment_id' ) ) {
 			update_term_meta( $term_id, Taxonomy::META_COVER_ATTACHMENT_ID, absint( $request->get_param( 'cover_attachment_id' ) ) );
 		}
+		if ( $request->has_param( 'smart_rules' ) ) {
+			$sanitized_rules = Smart_Collections::sanitize_rules( $request->get_param( 'smart_rules' ) );
+			update_term_meta( $term_id, Taxonomy::META_SMART_RULES, wp_json_encode( $sanitized_rules ) );
+		}
 
 		return rest_ensure_response( $this->format_collection( get_term( $term_id, Taxonomy::TAXONOMY ) ) );
 	}
@@ -350,6 +357,9 @@ class REST_Controller extends \WP_REST_Controller {
 		if ( ! term_exists( $term_id, Taxonomy::TAXONOMY ) ) {
 			return new \WP_Error( 'wpmc_not_found', __( 'Collection not found.', 'wp-media-collections' ), array( 'status' => 404 ) );
 		}
+		if ( 'smart' === get_term_meta( $term_id, Taxonomy::META_COLLECTION_TYPE, true ) ) {
+			return new \WP_Error( 'wpmc_smart_readonly', __( 'Cannot manually add items to an automatic collection.', 'wp-media-collections' ), array( 'status' => 400 ) );
+		}
 
 		$attachment_ids = (array) $request->get_param( 'attachment_ids' );
 		$assigned       = Taxonomy::add_items_to_collection( $term_id, $attachment_ids );
@@ -374,6 +384,9 @@ class REST_Controller extends \WP_REST_Controller {
 		$term_id = absint( $request['id'] );
 		if ( ! term_exists( $term_id, Taxonomy::TAXONOMY ) ) {
 			return new \WP_Error( 'wpmc_not_found', __( 'Collection not found.', 'wp-media-collections' ), array( 'status' => 404 ) );
+		}
+		if ( 'smart' === get_term_meta( $term_id, Taxonomy::META_COLLECTION_TYPE, true ) ) {
+			return new \WP_Error( 'wpmc_smart_readonly', __( 'Cannot manually remove items from an automatic collection.', 'wp-media-collections' ), array( 'status' => 400 ) );
 		}
 
 		$attachment_ids = (array) $request->get_param( 'attachment_ids' );
@@ -419,8 +432,12 @@ class REST_Controller extends \WP_REST_Controller {
 	 * @return array
 	 */
 	public function format_collection( \WP_Term $term ): array {
+		$collection_type = get_term_meta( $term->term_id, Taxonomy::META_COLLECTION_TYPE, true ) ?: 'static';
 		$smart_rules_raw = get_term_meta( $term->term_id, Taxonomy::META_SMART_RULES, true );
 		$smart_rules     = json_decode( (string) $smart_rules_raw, true );
+		$count           = 'smart' === $collection_type
+			? Smart_Collections::count_matching_items( (int) $term->term_id )
+			: (int) $term->count;
 
 		return array(
 			'id'                  => (int) $term->term_id,
@@ -428,11 +445,11 @@ class REST_Controller extends \WP_REST_Controller {
 			'slug'                => $term->slug,
 			'description'         => $term->description,
 			'parent_id'           => (int) $term->parent,
-			'count'               => (int) $term->count,
+			'count'               => $count,
 			'visibility'          => get_term_meta( $term->term_id, Taxonomy::META_VISIBILITY, true ) ?: 'public',
 			'color'               => (string) get_term_meta( $term->term_id, Taxonomy::META_COLOR, true ),
 			'cover_attachment_id' => (int) get_term_meta( $term->term_id, Taxonomy::META_COVER_ATTACHMENT_ID, true ),
-			'collection_type'     => get_term_meta( $term->term_id, Taxonomy::META_COLLECTION_TYPE, true ) ?: 'static',
+			'collection_type'     => $collection_type,
 			'smart_rules'         => is_array( $smart_rules ) ? $smart_rules : new \stdClass(),
 			'owner_id'            => (int) get_term_meta( $term->term_id, Taxonomy::META_OWNER_ID, true ),
 		);

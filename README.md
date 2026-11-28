@@ -22,9 +22,15 @@ Enhancement to WordPress's native Media Library to organize, curate, and filter 
   * `POST /collections/{id}/items`, `DELETE /collections/{id}/items`, `PUT /collections/{id}/order`
   * Extends `/wp/v2/media`, `ajax_query_attachments_args`, and `pre_get_posts` with `wpmc_collection`, `wpmc_operator` (`IN`/`AND`), and `orderby=wpmc_collection_order`.
 
-### Phase 2 — Roadmap
-* **Automatic (Smart) Collections:** Rule-based collections filtering by **upload date** (`post_date`) and **date taken** (EXIF `DateTimeOriginal` / `created_timestamp`).
-* **Batch Operations & Synced Block:** Bulk metadata editor, ZIP archive download, and a dynamic `wpmc/collection-gallery` Gutenberg block.
+### Phase 2 — Automatic (Smart) Collections (Implemented)
+* **Automatic Date-Rule Collections:** Create rule-based collections (`collection_type = smart`) that dynamically filter images by:
+  * **Upload Date** (`wp_posts.post_date` via `WP_Query` `date_query`)
+  * **Date Taken (EXIF)** (indexes `image_meta.created_timestamp` into `_wpmc_date_taken` on upload via `wp_generate_attachment_metadata` with automatic backfill for existing images)
+* **Supported Conditions:** *In the last N days*, *Between dates*, *On or after*, and *On or before*.
+* **Full Surface Parity:** Automatic collections (`⚡`) work across Media Library Grid View, List View, and the `wp.media` Gallery Modal.
+
+### Phase 2+ — Roadmap
+* **Batch Operations & Synced Block:** Bulk metadata editor, ZIP archive download, drag-and-drop custom ordering UI, and a dynamic `wpmc/collection-gallery` Gutenberg block.
 
 ## Architecture
 

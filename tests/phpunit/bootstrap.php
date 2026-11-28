@@ -18,6 +18,7 @@ class WPMC_Test_Store {
 		3 => array( 'upload_files' => false, 'edit_others_posts' => false ),
 	);
 	public static array $posts = array();
+	public static array $post_meta = array();
 	public static array $terms = array();
 	public static array $term_meta = array();
 	public static array $relationships = array();
@@ -27,6 +28,7 @@ class WPMC_Test_Store {
 	public static function reset(): void {
 		self::$current_user_id  = 1;
 		self::$posts            = array();
+		self::$post_meta        = array();
 		self::$terms            = array();
 		self::$term_meta        = array();
 		self::$relationships    = array();
@@ -315,6 +317,17 @@ function wp_remove_object_terms( int $object_id, $term, string $taxonomy ): bool
 }
 function wp_get_object_terms( int $object_id, string $taxonomy, array $args = array() ): array {
 	return WPMC_Test_Store::$relationships[ $object_id ] ?? array();
+}
+function wp_get_attachment_metadata( int $post_id ) {
+	return array();
+}
+function update_post_meta( int $post_id, string $key, $value ) {
+	WPMC_Test_Store::$post_meta[ $post_id ][ $key ] = $value;
+	return true;
+}
+function delete_post_meta( int $post_id, string $key ) {
+	unset( WPMC_Test_Store::$post_meta[ $post_id ][ $key ] );
+	return true;
 }
 
 require_once dirname( __DIR__, 2 ) . '/wp-media-collections.php';

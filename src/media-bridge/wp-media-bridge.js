@@ -76,7 +76,8 @@ export function initWpMediaBridge() {
 				const selected = String( current ) === String( col.id ) ? ' selected' : '';
 				const option = document.createElement( 'option' );
 				option.value = String( col.id );
-				option.textContent = `${ col.name } (${ col.count })`;
+				const prefix = col.collection_type === 'smart' ? '⚡ ' : '';
+				option.textContent = `${ prefix }${ col.name } (${ col.count })`;
 				if ( selected ) {
 					option.selected = true;
 				}
@@ -149,7 +150,9 @@ export function initWpMediaBridge() {
 					return;
 				}
 
-				const { collections } = getState();
+				const staticCollections = getState().collections.filter(
+					( c ) => c.collection_type !== 'smart'
+				);
 				const assignedIds = ( this.model.get( 'wpmc_collection_ids' ) || [] ).map( Number );
 
 				const wrapper = document.createElement( 'div' );
@@ -163,12 +166,12 @@ export function initWpMediaBridge() {
 				const list = document.createElement( 'div' );
 				list.className = 'wpmc-details-collections__list';
 
-				if ( ! collections.length ) {
+				if ( ! staticCollections.length ) {
 					const empty = document.createElement( 'em' );
-					empty.textContent = 'No collections created yet.';
+					empty.textContent = 'No manual collections created yet.';
 					list.appendChild( empty );
 				} else {
-					collections.forEach( ( col ) => {
+					staticCollections.forEach( ( col ) => {
 						const itemLabel = document.createElement( 'label' );
 						itemLabel.className = 'wpmc-details-collections__item';
 

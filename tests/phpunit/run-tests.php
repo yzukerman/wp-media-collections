@@ -105,5 +105,48 @@ $l3 = wp_insert_term( 'Level 3', WPMC\Taxonomy::TAXONOMY, array( 'parent' => $l2
 wpmc_assert_equals( 3, WPMC\Taxonomy::get_depth_for_parent( $l2['term_id'] ), 'Level 3 child has depth 3' );
 wpmc_assert_equals( 4, WPMC\Taxonomy::get_depth_for_parent( $l3['term_id'] ), 'Level 4 child reports depth 4 (exceeds max 3)' );
 
+// 5. Phase 2 Smart (Automatic) Collections.
+$sanitized = WPMC\Smart_Collections::sanitize_rules(
+	array(
+		'date_field' => 'date_taken',
+		'operator'   => 'between',
+		'start_date' => '2026-10-01',
+		'end_date'   => '2026-10-31',
+	)
+);
+wpmc_assert_equals( 'date_taken', $sanitized['date_field'], 'sanitize_rules preserves valid date_taken field' );
+wpmc_assert_equals( 'between', $sanitized['operator'], 'sanitize_rules preserves valid between operator' );
+
+$upload_q = WPMC\Smart_Collections::apply_rules_to_query(
+	array(),
+	array(
+		'date_field' => 'upload_date',
+		'operator'   => 'between',
+		'start_date' => '2026-11-01',
+		'end_date'   => '2026-11-28',
+	)
+);
+wpmc_assert_equals( '2026-11-01', $upload_q['date_query'][0]['after'], 'upload_date between sets date_query after' );
+wpmc_assert_equals( '2026-11-28', $upload_q['date_query'][0]['before'], 'upload_date between sets date_query before' );
+
+$taken_q = WPMC\Smart_Collections::apply_rules_to_query(
+	array(),
+	array(
+		'date_field' => 'date_taken',
+		'operator'   => 'between',
+		'start_date' => '2026-10-01',
+		'end_date'   => '2026-10-31',
+	)
+);
+wpmc_assert_equals( WPMC\Smart_Collections::META_DATE_TAKEN, $taken_q['meta_query'][0]['key'], 'date_taken sets _wpmc_date_taken meta_query' );
+wpmc_assert_equals( 'BETWEEN', $taken_q['meta_query'][0]['compare'], 'date_taken between sets BETWEEN compare' );
+
+$indexed_date = WPMC\Smart_Collections::index_attachment_date_taken(
+	501,
+	array( 'image_meta' => array( 'created_timestamp' => 1791936000 ) ) // 2026-10-14 UTC
+);
+wpmc_assert_equals( '2026-10-14', $indexed_date, 'index_attachment_date_taken formats EXIF timestamp to Y-m-d' );
+wpmc_assert_equals( '2026-10-14', WPMC_Test_Store::$post_meta[501][ WPMC\Smart_Collections::META_DATE_TAKEN ], 'index_attachment_date_taken stores _wpmc_date_taken meta' );
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit( $failed > 0 ? 1 : 0 );

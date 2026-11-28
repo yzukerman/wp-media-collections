@@ -139,12 +139,17 @@ class Admin {
 				if ( ! Permissions::can_view_collection( (int) $term->term_id ) ) {
 					continue;
 				}
+				$is_smart = 'smart' === get_term_meta( (int) $term->term_id, Taxonomy::META_COLLECTION_TYPE, true );
+				$count    = $is_smart
+					? Smart_Collections::count_matching_items( (int) $term->term_id )
+					: (int) $term->count;
 				printf(
-					'<option value="%d"%s>%s (%d)</option>',
+					'<option value="%d"%s>%s%s (%d)</option>',
 					(int) $term->term_id,
 					selected( $selected, (string) $term->term_id, false ),
+					$is_smart ? '⚡ ' : '',
 					esc_html( $term->name ),
-					(int) $term->count
+					$count
 				);
 			}
 		}
