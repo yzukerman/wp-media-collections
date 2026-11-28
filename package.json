@@ -7,9 +7,11 @@
     "build": "wp-scripts build src/index.js --output-path=build",
     "start": "wp-scripts start src/index.js --output-path=build",
     "test:unit": "wp-scripts test-unit-js",
+    "test:e2e": "playwright test",
     "lint:js": "wp-scripts lint-js src"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@wordpress/scripts": "^30.0.0"
   }
 }
