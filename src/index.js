@@ -11,6 +11,7 @@ import {
 	initWpMediaBridge,
 	applyCollectionFilterToBrowser,
 	refreshActiveBrowser,
+	bindUploadTargetDom,
 } from './media-bridge/wp-media-bridge';
 import './style.scss';
 
@@ -79,6 +80,11 @@ initWpMediaBridge();
 
 document.addEventListener( 'DOMContentLoaded', () => {
 	loadCollections();
+
+	const mediaNewBox = document.querySelector( '.wpmc-upload-target--media-new' );
+	if ( mediaNewBox ) {
+		bindUploadTargetDom( mediaNewBox );
+	}
 
 	if ( ! window.wpmcData?.isMediaLibrary ) {
 		return;

@@ -163,4 +163,36 @@ test.describe( 'WP Media Collections — Phase 1 Workflow', () => {
 			.click();
 		await expect( smartBtn ).toHaveCount( 0 );
 	} );
+
+	test( 'uploads image directly into a newly created collection', async ( { page } ) => {
+		const tempFile = createTempPng( `wpmc-upload-new-${ Date.now() }.png` );
+		const newColName = `E2E Upload Target ${ Date.now() }`;
+
+		await page.goto( '/wp-admin/upload.php?mode=grid' );
+		await expect( page.locator( '.wpmc-sidebar' ) ).toBeVisible();
+
+		await page.click( '.page-title-action' );
+		const uploadBox = page.locator( '.uploader-inline .wpmc-upload-target' );
+		await expect( uploadBox ).toBeVisible();
+
+		await uploadBox.locator( '.wpmc-upload-target__select' ).selectOption( '__new__' );
+		await uploadBox.locator( '.wpmc-upload-target__new-name' ).fill( newColName );
+
+		await page.locator( 'input[type="file"]' ).first().setInputFiles( tempFile );
+
+		const newColBtn = page.locator( '.wpmc-sidebar__item', { hasText: newColName } );
+		await expect( newColBtn ).toBeVisible( { timeout: 15_000 } );
+		await expect( newColBtn.locator( '.wpmc-sidebar__count' ) ).toHaveText( '1' );
+
+		// Clean up created collection.
+		await page.locator( '.wpmc-sidebar__row', { hasText: newColName } )
+			.locator( '.wpmc-sidebar__delete-btn' )
+			.click();
+		await page.locator( '.components-modal__frame' )
+			.getByRole( 'button', { name: 'Delete Collection' } )
+			.click();
+		await expect( newColBtn ).toHaveCount( 0 );
+
+		fs.unlinkSync( tempFile );
+	} );
 } );

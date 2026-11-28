@@ -9,6 +9,50 @@ import {
 } from '../api/collections';
 
 let activeBrowser = null;
+const uploadTarget = {
+	collectionId: '',
+	newName: '',
+};
+
+export function syncUploadMultipartParams( uploaderInstance ) {
+	const params =
+		uploaderInstance?.settings?.multipart_params ||
+		window.wp?.Uploader?.defaults?.multipart_params;
+
+	if ( ! params ) {
+		return;
+	}
+
+	if ( uploadTarget.collectionId === '__new__' && uploadTarget.newName.trim() ) {
+		delete params.wpmc_collection_id;
+		params.wpmc_new_collection_name = uploadTarget.newName.trim();
+	} else if ( uploadTarget.collectionId && uploadTarget.collectionId !== '__new__' ) {
+		delete params.wpmc_new_collection_name;
+		params.wpmc_collection_id = uploadTarget.collectionId;
+	} else {
+		delete params.wpmc_collection_id;
+		delete params.wpmc_new_collection_name;
+	}
+}
+
+export function bindUploadTargetDom( container ) {
+	const select = container.querySelector( '.wpmc-upload-target__select' );
+	const input = container.querySelector( '.wpmc-upload-target__new-name' );
+	if ( ! select || ! input ) {
+		return;
+	}
+
+	const updateState = () => {
+		uploadTarget.collectionId = select.value;
+		uploadTarget.newName = input.value;
+		input.style.display = select.value === '__new__' ? 'inline-block' : 'none';
+		syncUploadMultipartParams( window.uploader );
+	};
+
+	select.addEventListener( 'change', updateState );
+	input.addEventListener( 'input', updateState );
+	updateState();
+}
 
 export function applyCollectionFilterToBrowser( collectionId ) {
 	if ( ! activeBrowser || ! activeBrowser.collection ) {
@@ -34,6 +78,120 @@ export function initWpMediaBridge() {
 	const wpMedia = window.wp?.media;
 	if ( ! wpMedia?.view?.AttachmentsBrowser ) {
 		return;
+	}
+
+	if ( window.wp?.Uploader ) {
+		const OriginalUploader = window.wp.Uploader;
+		const originalInit = OriginalUploader.prototype.init;
+		OriginalUploader.prototype.init = function () {
+			if ( originalInit ) {
+				originalInit.apply( this, arguments );
+			}
+			if ( this.uploader ) {
+				this.uploader.bind( 'BeforeUpload', ( up ) => {
+					syncUploadMultipartParams( up );
+				} );
+				this.uploader.bind( 'UploadComplete', () => {
+					loadCollections();
+				} );
+			}
+		};
+	}
+
+	if ( wpMedia.view.UploaderInline ) {
+		const OriginalUploaderInline = wpMedia.view.UploaderInline;
+		wpMedia.view.UploaderInline = OriginalUploaderInline.extend( {
+			initialize() {
+				OriginalUploaderInline.prototype.initialize.apply( this, arguments );
+				this.wpmcUnsubscribe = subscribe( () => this.renderWpmcUploadTarget() );
+			},
+
+			remove() {
+				if ( this.wpmcUnsubscribe ) {
+					this.wpmcUnsubscribe();
+				}
+				OriginalUploaderInline.prototype.remove.apply( this, arguments );
+			},
+
+			render() {
+				OriginalUploaderInline.prototype.render.apply( this, arguments );
+				this.renderWpmcUploadTarget();
+				return this;
+			},
+
+			renderWpmcUploadTarget() {
+				const host = this.$el.find( '.uploader-inline-content' )[ 0 ];
+				if ( ! host ) {
+					return;
+				}
+
+				const { collections, activeCollection } = getState();
+				const staticCollections = collections.filter(
+					( c ) => c.collection_type !== 'smart'
+				);
+
+				let box = host.querySelector( '.wpmc-upload-target' );
+				const prevVal = box?.querySelector( '.wpmc-upload-target__select' )?.value;
+				const prevNew = box?.querySelector( '.wpmc-upload-target__new-name' )?.value || '';
+
+				if ( ! box ) {
+					box = document.createElement( 'div' );
+					box.className = 'wpmc-upload-target';
+					const uploadUi = host.querySelector( '.upload-ui' );
+					host.insertBefore( box, uploadUi || host.firstChild );
+				}
+
+				const activeStatic = staticCollections.some(
+					( c ) => String( c.id ) === String( activeCollection )
+				)
+					? String( activeCollection )
+					: '';
+				const selectedVal = prevVal !== undefined ? prevVal : activeStatic;
+
+				box.innerHTML = '';
+
+				const label = document.createElement( 'label' );
+				label.textContent = 'Add uploads to collection: ';
+
+				const select = document.createElement( 'select' );
+				select.className = 'wpmc-upload-target__select';
+
+				const noneOpt = document.createElement( 'option' );
+				noneOpt.value = '';
+				noneOpt.textContent = 'None (Uncategorized)';
+				select.appendChild( noneOpt );
+
+				staticCollections.forEach( ( col ) => {
+					const opt = document.createElement( 'option' );
+					opt.value = String( col.id );
+					opt.textContent = col.name;
+					select.appendChild( opt );
+				} );
+
+				if ( window.wpmcData?.canCreate ) {
+					const newOpt = document.createElement( 'option' );
+					newOpt.value = '__new__';
+					newOpt.textContent = '+ Create new collection…';
+					select.appendChild( newOpt );
+				}
+
+				select.value = selectedVal;
+
+				const input = document.createElement( 'input' );
+				input.type = 'text';
+				input.className = 'wpmc-upload-target__new-name';
+				input.placeholder = 'New collection name…';
+				input.maxLength = 120;
+				input.value = prevNew;
+				input.style.display = selectedVal === '__new__' ? 'inline-block' : 'none';
+
+				box.appendChild( label );
+				box.appendChild( select );
+				box.appendChild( input );
+
+				bindUploadTargetDom( box );
+			},
+		} );
 	}
 
 	const CollectionFilterControl = wpMedia.View.extend( {

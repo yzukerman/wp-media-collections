@@ -250,6 +250,14 @@ function get_post_type( int $post_id ) {
 function get_term( int $term_id, string $taxonomy ) {
 	return WPMC_Test_Store::$terms[ $term_id ] ?? null;
 }
+function get_term_by( string $field, $value, string $taxonomy ) {
+	foreach ( WPMC_Test_Store::$terms as $term ) {
+		if ( 'name' === $field && $term->name === (string) $value ) {
+			return $term;
+		}
+	}
+	return false;
+}
 function term_exists( $term, string $taxonomy = '' ) {
 	return isset( WPMC_Test_Store::$terms[ (int) $term ] ) ? (int) $term : null;
 }

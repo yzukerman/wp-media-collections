@@ -25,16 +25,17 @@ class Admin {
 		add_action( 'wp_enqueue_media', array( __CLASS__, 'enqueue_assets' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'maybe_enqueue_on_upload_screen' ) );
 		add_action( 'restrict_manage_posts', array( __CLASS__, 'render_list_view_filter' ) );
+		add_action( 'pre-upload-ui', array( __CLASS__, 'render_media_new_upload_selector' ) );
 	}
 
 	/**
-	 * Ensures assets load on upload.php even in List View where wp_enqueue_media may not run.
+	 * Ensures assets load on upload.php and media-new.php even where wp_enqueue_media may not run.
 	 *
 	 * @param string $hook_suffix Current admin page hook.
 	 * @return void
 	 */
 	public static function maybe_enqueue_on_upload_screen( string $hook_suffix ): void {
-		if ( 'upload.php' === $hook_suffix ) {
+		if ( in_array( $hook_suffix, array( 'upload.php', 'media-new.php' ), true ) ) {
 			self::enqueue_assets();
 		}
 	}
@@ -155,5 +156,54 @@ class Admin {
 		}
 
 		echo '</select>';
+	}
+
+	/**
+	 * Renders the collection destination selector on media-new.php.
+	 *
+	 * @return void
+	 */
+	public static function render_media_new_upload_selector(): void {
+		global $pagenow;
+		if ( 'media-new.php' !== $pagenow || ! Permissions::can_read_collections() ) {
+			return;
+		}
+
+		$terms = get_terms(
+			array(
+				'taxonomy'   => Taxonomy::TAXONOMY,
+				'hide_empty' => false,
+				'orderby'    => 'name',
+				'order'      => 'ASC',
+			)
+		);
+
+		echo '<div class="wpmc-upload-target wpmc-upload-target--media-new">';
+		echo '<label for="wpmc-upload-collection-select">' . esc_html__( 'Add uploads to collection:', 'wp-media-collections' ) . '</label> ';
+		echo '<select id="wpmc-upload-collection-select" class="wpmc-upload-target__select">';
+		echo '<option value="">' . esc_html__( 'None (Uncategorized)', 'wp-media-collections' ) . '</option>';
+
+		if ( is_array( $terms ) ) {
+			foreach ( $terms as $term ) {
+				if ( ! Permissions::can_curate_collection( (int) $term->term_id ) ) {
+					continue;
+				}
+				if ( 'smart' === get_term_meta( (int) $term->term_id, Taxonomy::META_COLLECTION_TYPE, true ) ) {
+					continue;
+				}
+				printf(
+					'<option value="%d">%s</option>',
+					(int) $term->term_id,
+					esc_html( $term->name )
+				);
+			}
+		}
+
+		if ( Permissions::can_create_collection() ) {
+			echo '<option value="__new__">+ ' . esc_html__( 'Create new collection…', 'wp-media-collections' ) . '</option>';
+		}
+		echo '</select>';
+		echo '<input type="text" class="wpmc-upload-target__new-name" placeholder="' . esc_attr__( 'New collection name…', 'wp-media-collections' ) . '" maxlength="120" style="display:none;" />';
+		echo '</div>';
 	}
 }

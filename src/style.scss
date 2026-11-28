@@ -206,6 +206,30 @@
 	flex: 0 1 auto;
 }
 
+.wpmc-upload-target {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	margin: 10px auto 14px;
+	padding: 8px 12px;
+	background: #f6f7f7;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	max-width: 560px;
+}
+
+.wpmc-upload-target label {
+	font-weight: 600;
+	font-size: 13px;
+}
+
+.wpmc-upload-target__select,
+.wpmc-upload-target__new-name {
+	min-height: 30px;
+}
+
 @media (max-width: 960px) {
 	.wpmc-media-wrap {
 		grid-template-columns: 1fr;

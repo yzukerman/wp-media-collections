@@ -148,5 +148,22 @@ $indexed_date = WPMC\Smart_Collections::index_attachment_date_taken(
 wpmc_assert_equals( '2026-10-14', $indexed_date, 'index_attachment_date_taken formats EXIF timestamp to Y-m-d' );
 wpmc_assert_equals( '2026-10-14', WPMC_Test_Store::$post_meta[501][ WPMC\Smart_Collections::META_DATE_TAKEN ], 'index_attachment_date_taken stores _wpmc_date_taken meta' );
 
+// 6. Upload directly to existing or new collection.
+WPMC_Test_Store::$current_user_id = 1;
+WPMC_Test_Store::$posts[601]      = array( 'post_type' => 'attachment' );
+WPMC_Test_Store::$posts[602]      = array( 'post_type' => 'attachment' );
+
+$_REQUEST = array( 'wpmc_collection_id' => '102' );
+WPMC\Taxonomy::on_add_attachment( 601 );
+wpmc_assert_true( in_array( 601, WPMC\Schema::get_collection_item_ids( 102 ), true ), 'on_add_attachment assigns upload to existing collection' );
+
+$_REQUEST = array( 'wpmc_new_collection_name' => 'Uploaded Set' );
+WPMC\Taxonomy::on_add_attachment( 601 );
+WPMC\Taxonomy::on_add_attachment( 602 );
+$uploaded_term = get_term_by( 'name', 'Uploaded Set', WPMC\Taxonomy::TAXONOMY );
+wpmc_assert_true( $uploaded_term instanceof WP_Term, 'on_add_attachment creates new collection by name' );
+wpmc_assert_equals( array( 601, 602 ), WPMC\Schema::get_collection_item_ids( $uploaded_term->term_id ), 'on_add_attachment reuses newly created collection for batch uploads' );
+$_REQUEST = array();
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit( $failed > 0 ? 1 : 0 );
